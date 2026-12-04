@@ -6,7 +6,6 @@ import {
   useIonRouter,
   useIonToast,
   useIonViewWillEnter,
-  useIonViewWillLeave,
 } from '@ionic/react';
 import {
   addCircleOutline,
@@ -40,7 +39,6 @@ const Dashboard: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [stats, setStats] = useState({ borradores: 0, pendientes: 0, sincronizadas: 0, errores: 0 });
-  const [menuVisible, setMenuVisible] = useState(true);
 
   // Fecha actual
   const fecha = new Intl.DateTimeFormat('es-CO', {
@@ -55,7 +53,7 @@ const Dashboard: React.FC = () => {
     const currentUser = getCurrentUser();
 
     if (!currentUser) {
-      router.push('/login', 'root', 'replace');
+      router.navigateRoot('/login');
       return;
     }
 
@@ -80,11 +78,7 @@ const Dashboard: React.FC = () => {
   // Ionic mantiene la página montada al volver: refrescar en cada entrada.
   useIonViewWillEnter(() => {
     cargarConteos();
-    setMenuVisible(true);
   });
-
-  // El menú del dashboard no debe quedar huérfano cuando la página se oculta.
-  useIonViewWillLeave(() => setMenuVisible(false));
 
   // Cerrar sesión
   const handleLogout = () => {
@@ -97,7 +91,7 @@ const Dashboard: React.FC = () => {
       position: 'bottom',
     });
 
-    router.push('/login', 'root', 'replace');
+    router.navigateRoot('/login');
   };
 
   // Evitar mostrar el Dashboard mientras se verifica la sesión
@@ -108,10 +102,10 @@ const Dashboard: React.FC = () => {
   return (
     <IonPage>
       {/* MENÚ LATERAL */}
-      {menuVisible && <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />}
+      <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />
 
-      <IonContent fullscreen className="dashboard-content">
-        <main id="dashboard-content" className="dashboard-container">
+      <IonContent fullscreen className="dashboard-content" id="dashboard-content">
+        <main className="dashboard-container">
           {/* HEADER */}
           <header className="dashboard-header">
             <IonMenuToggle menu="dashboard-menu" autoHide={false}>
@@ -216,7 +210,7 @@ const Dashboard: React.FC = () => {
               <button
                 type="button"
                 className="shortcut-card shortcut-primary"
-                onClick={() => router.push('/listas', 'forward', 'push')}
+                onClick={() => router.navigateRoot('/listas')}
               >
                 <IonIcon icon={addCircleOutline} />
 
@@ -227,11 +221,7 @@ const Dashboard: React.FC = () => {
                 <IonIcon icon={chevronForwardOutline} className="shortcut-arrow" />
               </button>
 
-              <button
-                type="button"
-                className="shortcut-card"
-                onClick={() => router.push('/inspecciones', 'forward', 'push')}
-              >
+              <button type="button" className="shortcut-card" onClick={() => router.navigateRoot('/inspecciones')}>
                 <div className="shortcut-icon-wrapper">
                   <IonIcon icon={clipboardOutline} />
 
@@ -245,11 +235,7 @@ const Dashboard: React.FC = () => {
                 <IonIcon icon={chevronForwardOutline} className="shortcut-arrow" />
               </button>
 
-              <button
-                type="button"
-                className="shortcut-card"
-                onClick={() => router.push('/resumen', 'forward', 'push')}
-              >
+              <button type="button" className="shortcut-card" onClick={() => router.navigateRoot('/resumen')}>
                 <IonIcon icon={barChartOutline} />
 
                 <strong>Reportes y resumen</strong>
@@ -294,11 +280,7 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="sync-button"
-                onClick={() => router.push('/sincronizacion', 'forward', 'push')}
-              >
+              <button type="button" className="sync-button" onClick={() => router.navigateRoot('/sincronizacion')}>
                 <IonIcon icon={refreshOutline} />
                 Ver sincronización
               </button>

@@ -1,6 +1,6 @@
-import { IonContent, IonPage, useIonViewWillEnter, useIonViewWillLeave } from '@ionic/react';
+import { IonContent, IonPage } from '@ionic/react';
 import type { JSX, ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 import AppHeader from './AppHeader';
 import type { AppHeaderProps } from './AppHeader';
@@ -24,11 +24,6 @@ const PageShell = ({ children, header = {}, overlay }: PageShellProps): JSX.Elem
   const suffix = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const contentId = `page-content-${suffix}`;
   const menuId = `page-menu-${suffix}`;
-  const [menuVisible, setMenuVisible] = useState(true);
-
-  useIonViewWillEnter(() => setMenuVisible(true));
-  // Un menú en una página oculta queda sin contenido y lanza un error de Ionic.
-  useIonViewWillLeave(() => setMenuVisible(false));
 
   return (
     <IonPage>
@@ -37,7 +32,7 @@ const PageShell = ({ children, header = {}, overlay }: PageShellProps): JSX.Elem
         {children}
       </IonContent>
       {overlay}
-      {menuVisible && <SideMenu contentId={contentId} menuId={menuId} />}
+      <SideMenu contentId={contentId} menuId={menuId} />
       <BottomTabBar menuId={menuId} />
     </IonPage>
   );

@@ -1,4 +1,4 @@
-import { IonContent, IonIcon, IonItem, IonLabel, IonList, IonMenu, IonMenuToggle } from '@ionic/react';
+import { IonContent, IonIcon, IonItem, IonLabel, IonList, IonMenu, IonMenuToggle, useIonRouter } from '@ionic/react';
 import {
   barChartOutline,
   cameraOutline,
@@ -10,7 +10,7 @@ import {
   shieldCheckmark,
 } from 'ionicons/icons';
 import type { JSX } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import { logoutUser } from '../services/auth.service';
 
@@ -77,7 +77,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
  * drawer works after Ionic route transitions without duplicate ids.
  */
 const SideMenu = ({ menuId, contentId, onLogout }: SideMenuProps): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const { pathname } = useLocation();
 
   const handleLogout = () => {
@@ -87,7 +87,7 @@ const SideMenu = ({ menuId, contentId, onLogout }: SideMenuProps): JSX.Element =
     }
 
     logoutUser();
-    navigate('/login', { replace: true });
+    router.navigateRoot('/login');
   };
 
   return (
@@ -117,9 +117,9 @@ const SideMenu = ({ menuId, contentId, onLogout }: SideMenuProps): JSX.Element =
             return (
               <IonMenuToggle key={item.id} menu={menuId} autoHide>
                 <IonItem
-                  routerLink={item.to}
-                  routerDirection="forward"
                   lines="none"
+                  routerDirection="root"
+                  routerLink={item.to}
                   className={`side-menu-item${active ? ' side-menu-item--active' : ''}`}
                 >
                   <IonIcon slot="start" icon={item.icon} />

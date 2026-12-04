@@ -1,4 +1,4 @@
-import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonSpinner, IonToast, useIonRouter } from '@ionic/react';
 import {
   briefcaseOutline,
   businessOutline,
@@ -45,6 +45,7 @@ const STATUS_LABELS: Record<InspeccionSST['estado'], string> = {
  */
 const Resumen = (): JSX.Element => {
   const navigate = useNavigate();
+  const router = useIonRouter();
   const { id } = useParams<{ id?: string }>();
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
   const [loading, setLoading] = useState(true);
@@ -331,7 +332,8 @@ const Resumen = (): JSX.Element => {
             className="sst-action sst-action--ghost"
             expand="block"
             fill="outline"
-            onClick={() => navigate(`/inspeccion/${inspeccion.id}`)}
+            // Reiniciar la pila evita reutilizar una página cacheada que Ionic deja invisible.
+            onClick={() => router.navigateRoot(`/inspeccion/${inspeccion.id}`)}
           >
             <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
             Editar inspección
@@ -342,7 +344,7 @@ const Resumen = (): JSX.Element => {
             disabled={!cierre.valida}
             expand="block"
             fill="outline"
-            routerLink="/sincronizacion"
+            onClick={() => router.navigateRoot('/sincronizacion')}
           >
             <IonIcon aria-hidden="true" icon={syncOutline} slot="start" />
             Sincronizar

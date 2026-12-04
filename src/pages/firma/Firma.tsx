@@ -1,4 +1,4 @@
-import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonSpinner, IonToast, useIonRouter } from '@ionic/react';
 import {
   arrowForwardOutline,
   briefcaseOutline,
@@ -36,6 +36,7 @@ type FirmaLocationState = {
  */
 const Firma = (): JSX.Element => {
   const navigate = useNavigate();
+  const router = useIonRouter();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
   const { inspectionId } = (location.state ?? {}) as FirmaLocationState;
@@ -244,11 +245,13 @@ const Firma = (): JSX.Element => {
               className="sst-action sst-action--ghost"
               expand="block"
               fill="outline"
-              onClick={() =>
-                navigate(`/inspeccion/${inspeccion.id}`, {
-                  state: { startItemId: primerItemInvalido(resultado) },
-                })
-              }
+              onClick={() => {
+                const itemId = primerItemInvalido(resultado);
+                const query = itemId ? `?item=${encodeURIComponent(itemId)}` : '';
+
+                // Reiniciar la pila evita reutilizar una página cacheada que Ionic deja invisible.
+                router.navigateRoot(`/inspeccion/${inspeccion.id}${query}`);
+              }}
             >
               <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
               Revisar inspección

@@ -305,7 +305,8 @@ const Formulario = (): JSX.Element => {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
-  const { listaId, inspectionId, startItemId } = (location.state ?? {}) as FormLocationState;
+  const { listaId, inspectionId, startItemId: startItemIdFromState } = (location.state ?? {}) as FormLocationState;
+  const startItemId = new URLSearchParams(location.search).get('item') ?? startItemIdFromState;
   const targetId = id ?? inspectionId;
 
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
@@ -387,7 +388,10 @@ const Formulario = (): JSX.Element => {
     );
   }
 
-  return <FormularioEditor initial={inspeccion} key={inspeccion.id} startItemId={startItemId} />;
+  // Reabrir la página reutilizada con un ítem concreto exige reiniciar el editor.
+  return (
+    <FormularioEditor initial={inspeccion} key={`${inspeccion.id}-${startItemId ?? ''}`} startItemId={startItemId} />
+  );
 };
 
 export default Formulario;
