@@ -1,4 +1,12 @@
-import { IonContent, IonIcon, IonMenuToggle, IonPage, useIonRouter, useIonToast } from '@ionic/react';
+import {
+  IonContent,
+  IonIcon,
+  IonMenuToggle,
+  IonPage,
+  useIonRouter,
+  useIonToast,
+  useIonViewWillEnter,
+} from '@ionic/react';
 import {
   addCircleOutline,
   barChartOutline,
@@ -54,13 +62,9 @@ const Dashboard: React.FC = () => {
   }, [router]);
 
   // Cifras reales del almacenamiento local
-  useEffect(() => {
-    let active = true;
-
+  const cargarConteos = () => {
     StorageService.listarInspecciones()
       .then((inspecciones) => {
-        if (!active) return;
-
         setStats({
           borradores: inspecciones.filter((inspeccion) => inspeccion.estado === 'borrador').length,
           pendientes: inspecciones.filter((inspeccion) => inspeccion.estado === 'pendiente_sincronizar').length,
@@ -69,11 +73,12 @@ const Dashboard: React.FC = () => {
         });
       })
       .catch(() => undefined);
+  };
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Ionic mantiene la página montada al volver: refrescar en cada entrada.
+  useIonViewWillEnter(() => {
+    cargarConteos();
+  });
 
   // Cerrar sesión
   const handleLogout = () => {

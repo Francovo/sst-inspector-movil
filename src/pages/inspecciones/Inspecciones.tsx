@@ -1,4 +1,4 @@
-import { IonAlert, IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonAlert, IonIcon, IonSpinner, IonToast, useIonViewWillEnter } from '@ionic/react';
 import {
   addOutline,
   arrowForwardOutline,
@@ -8,7 +8,7 @@ import {
   trashOutline,
 } from 'ionicons/icons';
 import type { JSX } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
@@ -51,30 +51,26 @@ const Inspecciones = (): JSX.Element => {
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [cargando, setCargando] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<InspeccionSST | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const cargar = async (): Promise<void> => {
+    try {
+      const items = await StorageService.listarInspecciones();
+      setInspecciones(items);
+      setLoadError(false);
+    } catch {
+      setInspecciones([]);
+      setLoadError(true);
+    } finally {
+      setCargando(false);
+    }
+  };
 
-    StorageService.listarInspecciones()
-      .then((items) => {
-        if (active) setInspecciones(items);
-      })
-      .catch(() => {
-        if (!active) return;
-        setInspecciones([]);
-        setLoadError(true);
-      })
-      .finally(() => {
-        if (active) setCargando(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+  // Ionic mantiene la página montada al volver: refrescar en cada entrada.
+  useIonViewWillEnter(() => {
+    void cargar();
+  });
 
   const visibles = useMemo(
     () => (filtro === 'todas' ? inspecciones : inspecciones.filter((item) => item.estado === filtro)),
@@ -84,7 +80,7 @@ const Inspecciones = (): JSX.Element => {
   const retry = () => {
     setCargando(true);
     setLoadError(false);
-    setReloadKey((current) => current + 1);
+    void cargar();
   };
 
   const eliminar = async (inspeccion: InspeccionSST) => {
