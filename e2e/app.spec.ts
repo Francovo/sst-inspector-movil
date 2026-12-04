@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const DEMO_USER = {
   id: 'u-demo',
@@ -57,6 +60,8 @@ const DEMO_INSPECTION = {
   estado: 'pendiente_sincronizar',
   porcentajeCumplimiento: 67,
   hallazgosCriticos: 1,
+  creadaEn: '2026-11-23T08:00:00.000Z',
+  actualizadaEn: '2026-11-23T10:00:00.000Z',
 };
 
 /**
@@ -84,23 +89,59 @@ const DEMO_DRAFT = {
   firma: undefined,
   items: DEMO_INSPECTION.items.map((item) => ({
     ...item,
-    respuesta: null,
+    respuesta: 'cumple',
     observacion: '',
   })),
-  porcentajeCumplimiento: 0,
+  porcentajeCumplimiento: 100,
   hallazgosCriticos: 0,
+  creadaEn: '2026-11-22T08:00:00.000Z',
+  actualizadaEn: '2026-11-22T09:00:00.000Z',
 };
 
-const seedInspection = async (page: Page): Promise<void> => {
-  await page.addInitScript((inspection) => {
-    localStorage.setItem('sst_inspecciones_locales', JSON.stringify([inspection]));
-  }, DEMO_INSPECTION);
+const DEMO_INCOMPLETE_DRAFT = {
+  ...DEMO_DRAFT,
+  id: 'insp-incomplete',
+  codigoReporte: 'SST-2026-003',
+  items: DEMO_DRAFT.items.map((item, position) => (position === 0 ? { ...item, respuesta: null } : item)),
+  porcentajeCumplimiento: 67,
+  creadaEn: '2026-11-21T08:00:00.000Z',
+  actualizadaEn: '2026-11-21T09:00:00.000Z',
 };
 
-const seedDraft = async (page: Page): Promise<void> => {
-  await page.addInitScript((inspection) => {
-    localStorage.setItem('sst_inspecciones_locales', JSON.stringify([inspection]));
-  }, DEMO_DRAFT);
+const DEMO_SYNC_INSPECTION = {
+  ...DEMO_DRAFT,
+  id: 'insp-sync',
+  codigoReporte: 'SST-2026-004',
+  estado: 'pendiente_sincronizar',
+  firma: DEMO_INSPECTION.firma,
+  creadaEn: '2026-11-20T08:00:00.000Z',
+  actualizadaEn: '2026-11-20T10:00:00.000Z',
+};
+
+const seedInspections = async (page: Page, inspections: readonly object[]): Promise<void> => {
+  const payload = JSON.stringify(inspections);
+
+  await page.addInitScript((raw) => {
+    localStorage.setItem('sst_inspecciones_locales', raw);
+  }, payload);
+};
+
+const seedInspection = (page: Page): Promise<void> => seedInspections(page, [DEMO_INSPECTION]);
+
+const seedDraft = (page: Page): Promise<void> => seedInspections(page, [DEMO_DRAFT]);
+
+const seedIncompleteDraft = (page: Page): Promise<void> => seedInspections(page, [DEMO_INCOMPLETE_DRAFT]);
+
+const drawSignature = async (page: Page): Promise<void> => {
+  const canvas = page.locator('.sst-signature__canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('No se encontró el área de firma');
+
+  await page.mouse.move(box.x + 24, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 24, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.up();
 };
 
 test('lands on the login screen', async ({ page }) => {
@@ -215,15 +256,7 @@ test('signs a draft and reaches the summary', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Firma digital' })).toBeVisible();
 
-  const canvas = page.locator('.sst-signature__canvas');
-  await canvas.scrollIntoViewIfNeeded();
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error('No se encontró el área de firma');
-
-  await page.mouse.move(box.x + 24, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 24, box.y + box.height / 2, { steps: 12 });
-  await page.mouse.up();
+  await drawSignature(page);
 
   await page.getByRole('button', { name: /guardar firma/i }).click();
   await expect(page.getByText('Firma capturada correctamente.')).toBeVisible();
@@ -234,14 +267,133 @@ test('signs a draft and reaches the summary', async ({ page }) => {
   await expect(page.getByText('Firma registrada correctamente')).toBeVisible();
 });
 
-test('lists and synchronizes a pending inspection', async ({ page }) => {
-  await seedInspection(page);
+test('blocks the closure of an inspection with unanswered items', async ({ page }) => {
+  await seedIncompleteDraft(page);
+  await page.goto('/firma/insp-incomplete');
+
+  await expect(page.getByRole('heading', { name: 'Firma digital' })).toBeVisible();
+
+  await page.locator('#responsable-nombre').fill(DEMO_USER.fullName);
+  await page.locator('#responsable-cargo').fill('Inspector SST');
+  await drawSignature(page);
+  await page.getByRole('button', { name: /guardar firma/i }).click();
+  await expect(page.getByText('Firma capturada correctamente.')).toBeVisible();
+
+  await page.getByRole('button', { name: /continuar al resumen/i }).click();
+
+  await expect(page.getByRole('heading', { name: 'No se puede cerrar la inspección' })).toBeVisible();
+  await expect(page.getByText(/Responde el ítem SST-01/)).toBeVisible();
+  await expect(page).toHaveURL(/\/firma\/insp-incomplete$/);
+
+  await page.getByRole('button', { name: /revisar inspección/i }).click();
+
+  await expect(page).toHaveURL(/\/inspeccion\/insp-incomplete$/);
+  await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+});
+
+test('lists the saved inspections and follows their deep links', async ({ page }) => {
+  await seedInspections(page, [DEMO_DRAFT, DEMO_INSPECTION]);
+  await page.goto('/inspecciones');
+
+  const pendiente = page.getByRole('article').filter({ hasText: 'SST-2026-001' });
+  const borrador = page.getByRole('article').filter({ hasText: 'SST-2026-002' });
+  await expect(pendiente).toBeVisible();
+  await expect(borrador).toBeVisible();
+
+  await page.getByRole('button', { name: 'Borradores' }).click();
+  await expect(borrador).toBeVisible();
+  await expect(pendiente).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Pendientes' }).click();
+  await expect(pendiente).toBeVisible();
+  await expect(borrador).toHaveCount(0);
+
+  await pendiente.getByRole('button', { name: 'Ver resumen' }).click();
+  await expect(page).toHaveURL(/\/resumen\/insp-e2e$/);
+  await expect(page.getByText('# SST-2026-001')).toBeVisible();
+
+  await page.goto('/resumen/insp-draft');
+  await expect(page.getByText('# SST-2026-002')).toBeVisible();
+  await expect(page.getByText('# SST-2026-001')).toHaveCount(0);
+
+  await page.goto('/inspecciones');
+  await borrador.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/inspeccion\/insp-draft$/);
+  await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+
+  await page.goto('/inspecciones');
+  await borrador.getByRole('button', { name: 'Eliminar' }).click();
+
+  const confirmacion = page.getByRole('alertdialog');
+  await expect(confirmacion).toContainText('Se eliminará SST-2026-002');
+  await confirmacion.getByRole('button', { name: 'Eliminar' }).click();
+
+  await expect(borrador).toHaveCount(0);
+  await expect(page.getByText('Inspección eliminada.')).toBeVisible();
+});
+
+test('shows the checklist item counts and opens each list', async ({ page }) => {
+  await seedUser(page, true);
+  await page.goto('/listas');
+
+  const decreto = page.getByRole('article').filter({ hasText: 'Decreto 1072' });
+  const resolucion = page.getByRole('article').filter({ hasText: 'Resolución 0312' });
+
+  await expect(decreto.getByText('12', { exact: true })).toBeVisible();
+  await expect(resolucion.getByText('15', { exact: true })).toBeVisible();
+
+  await resolucion.getByRole('button', { name: 'Seleccionar' }).click();
+  await expect(page.getByText('Pregunta 1 de 15', { exact: true })).toBeVisible();
+
+  // Full reload: Ionic reuses the cached /inspeccion page when navigating back to it.
+  await page.goto('/listas');
+  await expect(page.getByRole('heading', { name: 'Listas de chequeo SST' })).toBeVisible();
+
+  await decreto.getByRole('button', { name: 'Seleccionar' }).click();
+  await expect(page.getByText('Pregunta 1 de 12', { exact: true })).toBeVisible();
+});
+
+test('exports pending inspections and imports the receipt', async ({ page }) => {
+  await seedInspections(page, [DEMO_SYNC_INSPECTION]);
   await page.goto('/sincronizacion');
 
-  await expect(page.getByText('SST-2026-001')).toBeVisible();
-  await page.getByRole('button', { name: /sincronizar ahora/i }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Exportar pendientes' }).click(),
+  ]);
 
-  await expect(page.getByText('Sincronización completada correctamente')).toBeVisible();
+  const batchPath = await download.path();
+  if (!batchPath) throw new Error('La exportación no generó un archivo');
+
+  const batch = JSON.parse(await readFile(batchPath, 'utf8')) as {
+    type: string;
+    batchId: string;
+    inspections: { id: string }[];
+  };
+
+  expect(batch.type).toBe('sst-sync-batch');
+  expect(batch.inspections.map((inspection) => inspection.id)).toContain(DEMO_SYNC_INSPECTION.id);
+
+  const receiptPath = join(await mkdtemp(join(tmpdir(), 'sst-e2e-')), 'sst-sync-receipt.json');
+  await writeFile(
+    receiptPath,
+    JSON.stringify(
+      {
+        type: 'sst-sync-receipt',
+        schemaVersion: 1,
+        batchId: batch.batchId,
+        processedAt: new Date().toISOString(),
+        results: [{ inspectionId: DEMO_SYNC_INSPECTION.id, status: 'accepted', remoteId: 'remote-001' }],
+      },
+      null,
+      2,
+    ),
+  );
+
+  await page.locator('.sync__file').setInputFiles(receiptPath);
+
+  await expect(page.getByText(/Acuse aplicado: 1 aceptadas/)).toBeVisible();
+  await expect(page.locator('.sync__list').getByText('Sincronizada')).toBeVisible();
 });
 
 test('signs out from the shared side menu', async ({ page }) => {
