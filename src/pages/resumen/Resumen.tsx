@@ -22,6 +22,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import PageShell from '../../components/PageShell';
 import { shareInspection } from '../../features/inspection/shareInspection';
+import { validarCierre } from '../../features/inspection/validation';
 import type { InspeccionSST } from '../../models/sst.models';
 import { StorageService } from '../../services/storage.service';
 
@@ -134,6 +135,7 @@ const Resumen = (): JSX.Element => {
   const signatureIsImage = signature ? isImageSource(signature) : false;
   const inspector = inspeccion.firma?.nombre?.trim() || inspeccion.inspectorNombre || '—';
   const role = inspeccion.firma?.cargo?.trim() || '—';
+  const cierre = validarCierre(inspeccion);
 
   const handleShare = async () => {
     try {
@@ -319,6 +321,16 @@ const Resumen = (): JSX.Element => {
           </p>
         </section>
 
+        {!cierre.valida && (
+          <section aria-live="polite" className="resumen__pending">
+            <IonIcon aria-hidden="true" icon={warning} />
+            <p>
+              <strong>La inspección aún tiene pendientes</strong>
+              Completa los {cierre.errores.length} requisitos de cierre antes de sincronizar o compartir el reporte.
+            </p>
+          </section>
+        )}
+
         <div className="resumen__actions">
           <IonButton
             className="sst-action sst-action--ghost"
@@ -330,7 +342,13 @@ const Resumen = (): JSX.Element => {
             Editar inspección
           </IonButton>
 
-          <IonButton className="sst-action" expand="block" fill="outline" routerLink="/sincronizacion">
+          <IonButton
+            className="sst-action"
+            disabled={!cierre.valida}
+            expand="block"
+            fill="outline"
+            routerLink="/sincronizacion"
+          >
             <IonIcon aria-hidden="true" icon={syncOutline} slot="start" />
             Sincronizar
           </IonButton>
@@ -350,6 +368,7 @@ const Resumen = (): JSX.Element => {
           <IonButton
             className={`sst-action ${isSigned ? 'sst-action--cta' : 'sst-action--ghost'} resumen__share-action`}
             color={isSigned ? 'success' : undefined}
+            disabled={!cierre.valida}
             expand="block"
             fill={isSigned ? 'solid' : 'outline'}
             onClick={() => void handleShare()}

@@ -36,6 +36,7 @@ const OPTIONS: readonly {
 type FormLocationState = {
   listaId?: string;
   inspectionId?: string;
+  startItemId?: string;
 };
 
 /**
@@ -43,10 +44,13 @@ type FormLocationState = {
  * observation and an optional photo. The inspection is persisted as a draft
  * after every change so Firma and Resumen can read it from the shared storage.
  */
-const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element => {
+const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; startItemId?: string }): JSX.Element => {
   const navigate = useNavigate();
   const [inspeccion, setInspeccion] = useState<InspeccionSST>(initial);
   const [index, setIndex] = useState(() => {
+    const requested = startItemId ? initial.items.findIndex((item) => item.id === startItemId) : -1;
+    if (requested >= 0) return requested;
+
     const firstUnanswered = initial.items.findIndex((item) => item.respuesta === null);
     return firstUnanswered >= 0 ? firstUnanswered : 0;
   });
@@ -301,7 +305,7 @@ const Formulario = (): JSX.Element => {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
-  const { listaId, inspectionId } = (location.state ?? {}) as FormLocationState;
+  const { listaId, inspectionId, startItemId } = (location.state ?? {}) as FormLocationState;
   const targetId = id ?? inspectionId;
 
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(() =>
@@ -380,7 +384,7 @@ const Formulario = (): JSX.Element => {
     );
   }
 
-  return <FormularioEditor initial={inspeccion} />;
+  return <FormularioEditor initial={inspeccion} key={inspeccion.id} startItemId={startItemId} />;
 };
 
 export default Formulario;

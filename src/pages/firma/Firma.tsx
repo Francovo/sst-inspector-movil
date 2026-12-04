@@ -1,5 +1,12 @@
 import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
-import { arrowForwardOutline, briefcaseOutline, checkmarkCircle, createOutline, personOutline } from 'ionicons/icons';
+import {
+  arrowForwardOutline,
+  briefcaseOutline,
+  checkmarkCircle,
+  createOutline,
+  personOutline,
+  warning,
+} from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -9,6 +16,7 @@ import PageShell from '../../components/PageShell';
 import SignaturePad from '../../components/SignaturePad';
 import Stepper from '../../components/Stepper';
 import TextField from '../../components/form/TextField';
+import { primerItemInvalido, validarCierre, type ResultadoValidacion } from '../../features/inspection/validation';
 import { lightImpact } from '../../features/native/haptics';
 import type { InspeccionSST } from '../../models/sst.models';
 import { StorageQuotaError, StorageService } from '../../services/storage.service';
@@ -40,6 +48,7 @@ const Firma = (): JSX.Element => {
   const [cargo, setCargo] = useState('Inspector SST');
   const [firma, setFirma] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoValidacion | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,24 +92,28 @@ const Firma = (): JSX.Element => {
   const handleSave = async () => {
     if (!inspeccion) return;
 
-    if (!nombre.trim() || !cargo.trim() || !firma) {
-      setToast('Completa el nombre, el cargo y la firma antes de continuar.');
-      return;
-    }
-
-    setSaving(true);
-
     const updated: InspeccionSST = {
       ...inspeccion,
       inspectorNombre: nombre.trim(),
       firma: {
         nombre: nombre.trim(),
         cargo: cargo.trim(),
-        firmaBase64: firma,
+        firmaBase64: firma ?? '',
         fechaFirma: new Date().toISOString(),
       },
       estado: 'pendiente_sincronizar',
     };
+
+    const cierre = validarCierre(updated);
+
+    if (!cierre.valida) {
+      setResultado(cierre);
+      setToast('No se puede cerrar la inspección: revisa los pendientes.');
+      return;
+    }
+
+    setResultado(null);
+    setSaving(true);
 
     try {
       await StorageService.guardarInspeccion(updated);
@@ -170,7 +183,10 @@ const Firma = (): JSX.Element => {
             icon={personOutline}
             id="responsable-nombre"
             label="Nombre *"
-            onChange={(event) => setNombre(event.target.value)}
+            onChange={(event) => {
+              setNombre(event.target.value);
+              setResultado(null);
+            }}
             placeholder="Ingresa tu nombre completo"
             type="text"
             value={nombre}
@@ -180,7 +196,10 @@ const Firma = (): JSX.Element => {
             icon={briefcaseOutline}
             id="responsable-cargo"
             label="Cargo *"
-            onChange={(event) => setCargo(event.target.value)}
+            onChange={(event) => {
+              setCargo(event.target.value);
+              setResultado(null);
+            }}
             placeholder="Ingresa tu cargo o rol"
             type="text"
             value={cargo}
@@ -189,9 +208,13 @@ const Firma = (): JSX.Element => {
           <div className="sst-field">
             <span className="sst-field__label">Firma del responsable *</span>
             <SignaturePad
-              onClear={() => setFirma(null)}
+              onClear={() => {
+                setFirma(null);
+                setResultado(null);
+              }}
               onSave={(signature) => {
                 setFirma(signature);
+                setResultado(null);
                 lightImpact();
               }}
             />
@@ -204,6 +227,34 @@ const Firma = (): JSX.Element => {
             </p>
           )}
         </section>
+
+        {resultado && !resultado.valida && (
+          <section aria-labelledby="firma-cierre-title" className="sst-card firma__errors" role="alert">
+            <div className="firma__errors-head">
+              <IonIcon aria-hidden="true" icon={warning} />
+              <h3 id="firma-cierre-title">No se puede cerrar la inspección</h3>
+            </div>
+            <p className="firma__errors-hint">Corrige estos pendientes antes de continuar:</p>
+            <ul className="firma__errors-list">
+              {resultado.errores.map((error, position) => (
+                <li key={`${error.codigo}-${error.itemId ?? 'firma'}-${position}`}>{error.mensaje}</li>
+              ))}
+            </ul>
+            <IonButton
+              className="sst-action sst-action--ghost"
+              expand="block"
+              fill="outline"
+              onClick={() =>
+                navigate(`/inspeccion/${inspeccion.id}`, {
+                  state: { startItemId: primerItemInvalido(resultado) },
+                })
+              }
+            >
+              <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
+              Revisar inspección
+            </IonButton>
+          </section>
+        )}
 
         <IonButton
           className="sst-action sst-action--cta"

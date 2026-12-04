@@ -49,6 +49,49 @@
   font-size: 15px;
 }
 
+.firma__errors {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.firma__errors-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.firma__errors-head ion-icon {
+  color: var(--sst-red);
+  font-size: 16px;
+}
+
+.firma__errors-head h3 {
+  margin: 0;
+  color: #991b1b;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.firma__errors-hint {
+  margin: 0;
+  color: #7f1d1d;
+  font-size: 0.6875rem;
+}
+
+.firma__errors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: #7f1d1d;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+
 .firma__context {
   margin: 0;
   padding: 0 2px;
