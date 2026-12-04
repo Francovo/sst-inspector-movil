@@ -20,6 +20,7 @@ import BottomTabBar from '../../components/BottomTabBar';
 import SideMenu from '../../components/SideMenu';
 import { useNetworkStatus } from '../../features/network/networkContext';
 import { getCurrentUser, logoutUser, type User } from '../../services/auth.service';
+import { StorageService } from '../../services/storage.service';
 
 import './dashboard.css';
 
@@ -29,6 +30,7 @@ const Dashboard: React.FC = () => {
   const { online } = useNetworkStatus();
 
   const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState({ borradores: 0, pendientes: 0, sincronizadas: 0, errores: 0 });
 
   // Fecha actual
   const fecha = new Intl.DateTimeFormat('es-CO', {
@@ -50,6 +52,28 @@ const Dashboard: React.FC = () => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(currentUser);
   }, [router]);
+
+  // Cifras reales del almacenamiento local
+  useEffect(() => {
+    let active = true;
+
+    StorageService.listarInspecciones()
+      .then((inspecciones) => {
+        if (!active) return;
+
+        setStats({
+          borradores: inspecciones.filter((inspeccion) => inspeccion.estado === 'borrador').length,
+          pendientes: inspecciones.filter((inspeccion) => inspeccion.estado === 'pendiente_sincronizar').length,
+          sincronizadas: inspecciones.filter((inspeccion) => inspeccion.estado === 'sincronizada').length,
+          errores: 0,
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Cerrar sesión
   const handleLogout = () => {
@@ -195,12 +219,12 @@ const Dashboard: React.FC = () => {
               <button
                 type="button"
                 className="shortcut-card"
-                onClick={() => router.push('/inspeccion', 'forward', 'push')}
+                onClick={() => router.push('/inspecciones', 'forward', 'push')}
               >
                 <div className="shortcut-icon-wrapper">
                   <IonIcon icon={clipboardOutline} />
 
-                  <span className="notification-count">3</span>
+                  {stats.pendientes > 0 && <span className="notification-count">{stats.pendientes}</span>}
                 </div>
 
                 <strong>Inspecciones pendientes</strong>
@@ -239,22 +263,22 @@ const Dashboard: React.FC = () => {
 
               <div className="summary-stats">
                 <div className="summary-stat">
-                  <strong className="stat-pending">3</strong>
+                  <strong className="stat-pending">{stats.pendientes}</strong>
                   <span>Pendientes</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-completed">5</strong>
-                  <span>Completadas</span>
+                  <strong className="stat-completed">{stats.borradores}</strong>
+                  <span>Borradores</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-synced">8</strong>
+                  <strong className="stat-synced">{stats.sincronizadas}</strong>
                   <span>Sincronizadas</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-errors">0</strong>
+                  <strong className="stat-errors">{stats.errores}</strong>
                   <span>Con errores</span>
                 </div>
               </div>

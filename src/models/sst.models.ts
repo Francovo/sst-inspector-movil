@@ -62,4 +62,8 @@ export interface InspeccionSST {
   estado: EstadoInspeccion;
   porcentajeCumplimiento: number;
   hallazgosCriticos: number;
+  creadaEn: string;
+  actualizadaEn: string;
+  remoteId?: string;
+  sincronizadaEn?: string;
 }

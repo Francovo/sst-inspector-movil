@@ -45,6 +45,8 @@ const crearInspeccion = (overrides: Partial<InspeccionSST> = {}): InspeccionSST 
   estado: 'borrador',
   porcentajeCumplimiento: 100,
   hallazgosCriticos: 0,
+  creadaEn: '2026-11-23T08:00:00.000Z',
+  actualizadaEn: '2026-11-23T10:00:00.000Z',
   ...overrides,
 });
 

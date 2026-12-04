@@ -18,7 +18,7 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import PageShell from '../../components/PageShell';
 import { shareInspection } from '../../features/inspection/shareInspection';
@@ -51,18 +51,31 @@ const STATUS_LABELS: Record<InspeccionSST['estado'], string> = {
  */
 const Resumen = (): JSX.Element => {
   const navigate = useNavigate();
+  const { id } = useParams<{ id?: string }>();
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    StorageService.obtenerInspecciones()
-      .then((inspecciones) => {
-        if (active) setInspeccion(inspecciones[0] ?? null);
+    const load = async (): Promise<InspeccionSST | null> => {
+      if (id) {
+        return (await StorageService.obtenerInspeccionPorId(id)) ?? null;
+      }
+
+      const inspecciones = await StorageService.obtenerInspecciones();
+      return inspecciones[0] ?? null;
+    };
+
+    load()
+      .then((encontrada) => {
+        if (active) setInspeccion(encontrada);
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (active) setLoadError(true);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -70,7 +83,7 @@ const Resumen = (): JSX.Element => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [id]);
 
   if (loading) {
     return (
@@ -88,15 +101,21 @@ const Resumen = (): JSX.Element => {
       <PageShell header={{ withMenu: true }}>
         <div className="resumen resumen--center">
           <IonIcon aria-hidden="true" className="resumen__empty-icon" icon={documentTextOutline} />
-          <h2 className="resumen__title">Aún no hay inspecciones guardadas</h2>
+          <h2 className="resumen__title">
+            {id ? 'No encontramos esta inspección' : 'Aún no hay inspecciones guardadas'}
+          </h2>
           <p className="resumen__subtitle">
-            Completa una inspección y guárdala para ver aquí su resumen, firma y evidencias.
+            {loadError
+              ? 'No se pudo leer el almacenamiento local. Intenta de nuevo.'
+              : id
+                ? 'Es posible que se haya eliminado de este dispositivo.'
+                : 'Completa una inspección y guárdala para ver aquí su resumen, firma y evidencias.'}
           </p>
           <IonButton className="sst-action" expand="block" routerLink="/listas">
             Nueva inspección
           </IonButton>
-          <IonButton className="sst-action" expand="block" fill="outline" routerLink="/dashboard">
-            Volver al inicio
+          <IonButton className="sst-action" expand="block" fill="outline" routerLink="/inspecciones">
+            Ver historial
           </IonButton>
         </div>
       </PageShell>
@@ -305,7 +324,7 @@ const Resumen = (): JSX.Element => {
             className="sst-action sst-action--ghost"
             expand="block"
             fill="outline"
-            onClick={() => navigate('/inspeccion', { state: { inspectionId: inspeccion.id } })}
+            onClick={() => navigate(`/inspeccion/${inspeccion.id}`)}
           >
             <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
             Editar inspección
@@ -321,7 +340,7 @@ const Resumen = (): JSX.Element => {
               className="sst-action sst-action--cta resumen__share-action"
               color="success"
               expand="block"
-              onClick={() => navigate('/firma', { state: { inspectionId: inspeccion.id } })}
+              onClick={() => navigate(`/firma/${inspeccion.id}`)}
             >
               <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
               Firmar inspección

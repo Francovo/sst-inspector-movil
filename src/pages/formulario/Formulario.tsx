@@ -8,18 +8,19 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import ErrorToast from '../../components/ErrorToast';
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
 import { crearInspeccion } from '../../features/inspection/questions';
+import { siguienteEstadoTrasEdicion } from '../../features/inspection/state';
 import PhotoFileInput from '../../features/media/PhotoFileInput';
 import type { CapturedPhoto } from '../../features/media/photoCapture';
 import { usePhotoCapture } from '../../features/media/usePhotoCapture';
 import type { EstadoRespuesta, EvidenciaFotografica, InspeccionSST, ItemChequeo } from '../../models/sst.models';
 import { getCurrentUser } from '../../services/auth.service';
-import { StorageService } from '../../services/storage.service';
+import { StorageQuotaError, StorageService } from '../../services/storage.service';
 
 import './Formulario.css';
 
@@ -57,9 +58,23 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   const lastItem = index >= total - 1;
   const evidenciaActual = inspeccion.evidencias.find((evidencia) => evidencia.itemId === itemActual?.id);
 
+  const save = async (next: InspeccionSST): Promise<boolean> => {
+    try {
+      await StorageService.guardarInspeccion(next);
+      return true;
+    } catch (error) {
+      setToast(
+        error instanceof StorageQuotaError
+          ? 'No hay espacio en el dispositivo. Libera espacio e intenta de nuevo.'
+          : 'No se pudo guardar la inspección. Intenta de nuevo.',
+      );
+      return false;
+    }
+  };
+
   const persist = (next: InspeccionSST) => {
     setInspeccion(next);
-    void StorageService.guardarInspeccion(next);
+    void save(next);
   };
 
   const updateItem = (changes: Partial<ItemChequeo>) => {
@@ -100,7 +115,7 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   };
 
   const handleSaveObservation = () => {
-    void StorageService.guardarInspeccion(inspeccion);
+    void save(inspeccion);
   };
 
   const handleRemovePhoto = () => {
@@ -118,12 +133,13 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
       return;
     }
 
-    const updated: InspeccionSST = { ...inspeccion, estado: 'borrador' };
-    await StorageService.guardarInspeccion(updated);
+    const updated: InspeccionSST = { ...inspeccion, estado: siguienteEstadoTrasEdicion(inspeccion.estado) };
+    if (!(await save(updated))) return;
+
     setInspeccion(updated);
 
     if (lastItem) {
-      navigate('/firma', { state: { inspectionId: updated.id } });
+      navigate(`/firma/${updated.id}`);
       return;
     }
 
@@ -133,7 +149,8 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   const handlePrevious = async () => {
     if (index === 0) return;
 
-    await StorageService.guardarInspeccion(inspeccion);
+    if (!(await save(inspeccion))) return;
+
     setIndex((current) => Math.max(current - 1, 0));
   };
 
@@ -283,19 +300,21 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
 const Formulario = (): JSX.Element => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id } = useParams<{ id?: string }>();
   const { listaId, inspectionId } = (location.state ?? {}) as FormLocationState;
+  const targetId = id ?? inspectionId;
 
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(() =>
-    !inspectionId && listaId ? crearInspeccion(listaId, getCurrentUser()) : null,
+    !targetId && listaId ? crearInspeccion(listaId, getCurrentUser()) : null,
   );
-  const [loading, setLoading] = useState(Boolean(inspectionId) || !listaId);
+  const [loading, setLoading] = useState(Boolean(targetId) || !listaId);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    if (inspectionId) {
-      StorageService.obtenerInspeccionPorId(inspectionId)
+    if (targetId) {
+      StorageService.obtenerInspeccionPorId(targetId)
         .then((stored) => {
           if (!active) return;
           if (stored) setInspeccion(stored);
@@ -334,7 +353,7 @@ const Formulario = (): JSX.Element => {
     return () => {
       active = false;
     };
-  }, [inspectionId, listaId, navigate]);
+  }, [targetId, listaId, navigate]);
 
   if (loading) {
     return (

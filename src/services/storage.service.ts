@@ -2,18 +2,59 @@ import type { InspeccionSST } from '../models/sst.models';
 
 const STORAGE_KEY = 'sst_inspecciones_locales';
 
+export class StorageQuotaError extends Error {
+  constructor() {
+    super('No hay espacio disponible en el dispositivo para guardar la inspección.');
+    this.name = 'StorageQuotaError';
+  }
+}
+
+const guardarEnAlmacenamiento = (inspecciones: InspeccionSST[]): void => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspecciones));
+  } catch {
+    throw new StorageQuotaError();
+  }
+};
+
+const normalizarInspeccion = (inspeccion: InspeccionSST): InspeccionSST => {
+  const base = inspeccion.fechaInspeccion || new Date().toISOString();
+
+  return {
+    ...inspeccion,
+    creadaEn: inspeccion.creadaEn || base,
+    actualizadaEn: inspeccion.actualizadaEn || base,
+  };
+};
+
+const porActualizacionDescendente = (a: InspeccionSST, b: InspeccionSST): number =>
+  (Date.parse(b.actualizadaEn) || 0) - (Date.parse(a.actualizadaEn) || 0);
+
 export class StorageService {
-  static async obtenerInspecciones(): Promise<InspeccionSST[]> {
+  static async listarInspecciones(): Promise<InspeccionSST[]> {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    return (parsed as InspeccionSST[]).map(normalizarInspeccion).sort(porActualizacionDescendente);
+  }
+
+  static async obtenerInspecciones(): Promise<InspeccionSST[]> {
+    return this.listarInspecciones();
   }
 
   static async guardarInspeccion(inspeccion: InspeccionSST): Promise<void> {
-    const actuales = await this.obtenerInspecciones();
+    const actuales = await this.listarInspecciones();
     const index = actuales.findIndex((i) => i.id === inspeccion.id);
+    const existente = index >= 0 ? actuales[index] : undefined;
+    const ahora = new Date().toISOString();
 
-    const actualizada = {
+    const actualizada: InspeccionSST = {
       ...inspeccion,
+      creadaEn: existente?.creadaEn || inspeccion.creadaEn || ahora,
+      actualizadaEn: ahora,
       porcentajeCumplimiento: this.calcularCumplimiento(inspeccion),
       hallazgosCriticos: inspeccion.items.filter((i) => i.respuesta === 'no_cumple').length,
     };
@@ -24,12 +65,21 @@ export class StorageService {
       actuales.unshift(actualizada);
     }
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(actuales));
+    guardarEnAlmacenamiento(actuales);
   }
 
   static async obtenerInspeccionPorId(id: string): Promise<InspeccionSST | undefined> {
-    const actuales = await this.obtenerInspecciones();
+    const actuales = await this.listarInspecciones();
     return actuales.find((i) => i.id === id);
+  }
+
+  static async eliminarInspeccion(id: string): Promise<void> {
+    const actuales = await this.listarInspecciones();
+    const restantes = actuales.filter((i) => i.id !== id);
+
+    if (restantes.length === actuales.length) return;
+
+    guardarEnAlmacenamiento(restantes);
   }
 
   static calcularCumplimiento(inspeccion: InspeccionSST): number {

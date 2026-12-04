@@ -9,6 +9,7 @@ import Sincronizacion from './pages/Sincronizacion';
 import Dashboard from './pages/dashboard/dashboard';
 import Firma from './pages/firma/Firma';
 import Formulario from './pages/formulario/Formulario';
+import Inspecciones from './pages/inspecciones/Inspecciones';
 import Listas from './pages/listas/Listas';
 import Login from './pages/login/login';
 import Register from './pages/register/register';
@@ -46,9 +47,13 @@ const App = (): JSX.Element => (
           <Route path="/register" element={<Register />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/listas" element={<Listas />} />
+          <Route path="/inspecciones" element={<Inspecciones />} />
+          <Route path="/inspeccion/:id" element={<Formulario />} />
           <Route path="/inspeccion" element={<Formulario />} />
+          <Route path="/firma/:id" element={<Firma />} />
           <Route path="/firma" element={<Firma />} />
           <Route path="/evidencias" element={<Evidencias />} />
+          <Route path="/resumen/:id" element={<Resumen />} />
           <Route path="/resumen" element={<Resumen />} />
           <Route path="/sincronizacion" element={<Sincronizacion />} />
           <Route path="/" element={<Navigate to="/login" replace />} />

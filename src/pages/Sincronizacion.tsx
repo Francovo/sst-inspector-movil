@@ -174,7 +174,7 @@ const Sincronizacion: React.FC = () => {
           ) : (
             <IonList className="lista-inspecciones">
               {inspecciones.map((inspeccion) => (
-                <IonItem key={inspeccion.id}>
+                <IonItem key={inspeccion.id} button detail routerLink={`/resumen/${inspeccion.id}`}>
                   <IonLabel>
                     <h2>{inspeccion.codigoReporte}</h2>
 

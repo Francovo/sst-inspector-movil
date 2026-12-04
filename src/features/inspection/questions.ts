@@ -11,6 +11,7 @@ export const crearInspeccion = (
 ): InspeccionSST => {
   const lista = LISTAS_BASE.find((item) => item.id === listaId) ?? LISTAS_BASE[0];
   const sequence = String(Math.floor(Math.random() * 900) + 100);
+  const now = new Date().toISOString();
 
   const items: ItemChequeo[] = lista.categorias.flatMap((categoria) =>
     categoria.items.map((item) => ({
@@ -35,5 +36,7 @@ export const crearInspeccion = (
     estado: 'borrador',
     porcentajeCumplimiento: 0,
     hallazgosCriticos: 0,
+    creadaEn: now,
+    actualizadaEn: now,
   };
 };

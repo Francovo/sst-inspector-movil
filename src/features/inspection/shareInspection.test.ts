@@ -24,6 +24,8 @@ const INSPECCION: InspeccionSST = {
   estado: 'pendiente_sincronizar',
   porcentajeCumplimiento: 90,
   hallazgosCriticos: 2,
+  creadaEn: '2026-11-23T08:00:00.000Z',
+  actualizadaEn: '2026-11-23T10:00:00.000Z',
 };
 
 test('builds the shared report from the inspection model', () => {
