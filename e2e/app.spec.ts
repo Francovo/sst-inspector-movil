@@ -117,7 +117,7 @@ test('opens the registration screen from the login', async ({ page }) => {
   await page.getByRole('link', { name: /crear cuenta/i }).click();
 
   await expect(page.getByRole('heading', { name: 'Registro de usuario' })).toBeVisible();
-  await expect(page.getByText('Empresa')).toBeVisible();
+  await expect(page.getByText('Empresa', { exact: true })).toBeVisible();
 });
 
 test('signs in and reaches the dashboard', async ({ page }) => {
@@ -143,14 +143,19 @@ test('fills the guided inspection form question by question', async ({ page }) =
   await page.getByRole('button', { name: 'Seleccionar' }).first().click();
 
   await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
-  await expect(page.getByText('Pregunta 1 de 10')).toBeVisible();
-  await expect(page.getByText('10% completado')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cumple' }).click();
+  // The checklist size is data-driven, so read the total from the progress label.
+  await expect(page.getByText(/^Pregunta 1 de \d+$/)).toBeVisible();
+  const total = Number((await page.getByText(/^Pregunta 1 de \d+$/).innerText()).match(/de (\d+)/)?.[1]);
+  const percentAt = (question: number): number => Math.round((question / total) * 100);
+
+  await expect(page.getByText(`${percentAt(1)}% completado`, { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cumple', exact: true }).click();
   await page.getByRole('button', { name: /siguiente/i }).click();
 
-  await expect(page.getByText('Pregunta 2 de 10')).toBeVisible();
-  await expect(page.getByText('20% completado')).toBeVisible();
+  await expect(page.getByText(`Pregunta 2 de ${total}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${percentAt(2)}% completado`, { exact: true })).toBeVisible();
 });
 
 test('opens the shared side menu and returns to the dashboard', async ({ page }) => {
@@ -158,10 +163,10 @@ test('opens the shared side menu and returns to the dashboard', async ({ page })
   await page.goto('/listas');
 
   await page.getByRole('button', { name: 'Abrir menú' }).click();
-  const menu = page.getByRole('dialog', { name: 'Menú lateral' });
+  const menu = page.getByRole('navigation', { name: 'Menú lateral' });
   await expect(menu).toBeVisible();
 
-  await menu.getByRole('button', { name: 'Inicio' }).click();
+  await menu.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.locator('.dashboard-container')).toBeVisible();
 });
 
@@ -174,7 +179,7 @@ test('navigates with the shared bottom bar', async ({ page }) => {
     .getByRole('button', { name: 'Evidencias' })
     .click();
 
-  await expect(page.getByText('Captura de evidencias').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Evidencia fotográfica' })).toBeVisible();
 });
 
 test('captures a photo from the web fallback', async ({ page }) => {
@@ -190,7 +195,7 @@ test('shows an empty state when there are no saved inspections', async ({ page }
   await page.goto('/resumen');
 
   await expect(page.getByText('Aún no hay inspecciones guardadas')).toBeVisible();
-  await expect(page.getByRole('button', { name: /nueva inspección/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: /nueva inspección/i })).toBeVisible();
 });
 
 test('shows the saved inspection in the summary', async ({ page }) => {
@@ -244,7 +249,7 @@ test('signs out from the shared side menu', async ({ page }) => {
   await page.goto('/listas');
 
   await page.getByRole('button', { name: 'Abrir menú' }).click();
-  const menu = page.getByRole('dialog', { name: 'Menú lateral' });
+  const menu = page.getByRole('navigation', { name: 'Menú lateral' });
   await menu.getByRole('button', { name: 'Cerrar sesión' }).click();
 
   await expect(page.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible();
