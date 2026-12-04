@@ -246,9 +246,9 @@ const Dashboard: React.FC = () => {
               >
                 <IonIcon icon={barChartOutline} />
 
-                <strong>Reportes sincronizados</strong>
+                <strong>Reportes y resumen</strong>
 
-                <p>Consulta tus reportes en la nube</p>
+                <p>Consulta tus inspecciones guardadas</p>
 
                 <IonIcon icon={chevronForwardOutline} className="shortcut-arrow" />
               </button>
@@ -307,8 +307,8 @@ const Dashboard: React.FC = () => {
 
                 <p>
                   {online
-                    ? 'Puedes realizar inspecciones y guardar tus datos. Tus reportes se sincronizarán automáticamente.'
-                    : 'Puedes realizar inspecciones y guardar tus datos. Cuando tengas internet, se sincronizarán automáticamente.'}
+                    ? 'Puedes realizar inspecciones y guardar tus datos. Exporta el lote desde Sincronización cuando lo necesites.'
+                    : 'Puedes realizar inspecciones y guardar tus datos. Exporta el lote desde Sincronización cuando quieras.'}
                 </p>
               </div>
             </section>
