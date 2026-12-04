@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 
 import PageHeading from '../components/PageHeading';
 import PageShell from '../components/PageShell';
+import { formatearFecha } from '../features/inspection/date';
 import { useNetworkStatus } from '../features/network/networkContext';
 import { contarPendientes, filtrarPendientesValidas } from '../features/sync/sync.batch';
 import { SyncError } from '../features/sync/sync.receipt';
@@ -36,13 +37,6 @@ const ESTADO_CLASE: Record<EstadoInspeccion, string> = {
   borrador: 'sync__badge--draft',
   pendiente_sincronizar: 'sst-badge--warning',
   sincronizada: 'sst-badge--success',
-};
-
-const formatearFecha = (valor: string): string => {
-  const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return valor;
-
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(fecha);
 };
 
 const describirError = (error: unknown): string =>
@@ -259,7 +253,7 @@ const Sincronizacion = (): JSX.Element => {
                 </div>
                 <div>
                   <dt>Exportado</dt>
-                  <dd>{formatearFecha(ultimoLote.exportedAt)}</dd>
+                  <dd>{formatearFecha(ultimoLote.exportedAt, { dateStyle: 'medium', timeStyle: 'short' })}</dd>
                 </div>
                 <div>
                   <dt>Inspecciones</dt>
@@ -273,8 +267,10 @@ const Sincronizacion = (): JSX.Element => {
                 <IonIcon aria-hidden="true" icon={ultimoLote.acuse ? checkmarkCircleOutline : alertCircleOutline} />
                 {ultimoLote.acuse ? (
                   <p>
-                    Acuse del {formatearFecha(ultimoLote.acuse.processedAt)}: {ultimoLote.acuse.aceptadas} aceptadas,{' '}
-                    {ultimoLote.acuse.rechazadas} rechazadas, {ultimoLote.acuse.yaSincronizadas} ya sincronizadas.
+                    Acuse del{' '}
+                    {formatearFecha(ultimoLote.acuse.processedAt, { dateStyle: 'medium', timeStyle: 'short' })}:{' '}
+                    {ultimoLote.acuse.aceptadas} aceptadas, {ultimoLote.acuse.rechazadas} rechazadas,{' '}
+                    {ultimoLote.acuse.yaSincronizadas} ya sincronizadas.
                   </p>
                 ) : (
                   <p>Sin acuse importado todavía.</p>
@@ -351,7 +347,7 @@ const Sincronizacion = (): JSX.Element => {
                       </span>
                       <span className="sync__item-date">
                         <IonIcon aria-hidden="true" icon={timeOutline} />
-                        {formatearFecha(inspeccion.actualizadaEn)}
+                        {formatearFecha(inspeccion.actualizadaEn, { dateStyle: 'medium', timeStyle: 'short' })}
                       </span>
                     </span>
                     <span className={`sst-badge ${ESTADO_CLASE[inspeccion.estado]}`}>

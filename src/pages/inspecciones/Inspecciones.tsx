@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
+import { formatearFecha } from '../../features/inspection/date';
 import type { EstadoInspeccion, InspeccionSST } from '../../models/sst.models';
 import { StorageService } from '../../services/storage.service';
 
@@ -31,14 +32,6 @@ const ESTADOS: Record<EstadoInspeccion, { label: string; tone: string }> = {
   borrador: { label: 'Borrador', tone: 'inspecciones__badge--draft' },
   pendiente_sincronizar: { label: 'Pendiente', tone: 'sst-badge--warning' },
   sincronizada: { label: 'Sincronizada', tone: 'sst-badge--success' },
-};
-
-const formatDate = (value: string): string => {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(date);
 };
 
 /**
@@ -172,7 +165,7 @@ const Inspecciones = (): JSX.Element => {
                               <IonIcon aria-hidden="true" icon={timeOutline} />
                               Fecha
                             </dt>
-                            <dd>{formatDate(inspeccion.fechaInspeccion)}</dd>
+                            <dd>{formatearFecha(inspeccion.fechaInspeccion, { dateStyle: 'medium' })}</dd>
                           </div>
                           <div>
                             <dt>Cumplimiento</dt>

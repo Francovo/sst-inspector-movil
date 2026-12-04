@@ -21,20 +21,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import PageShell from '../../components/PageShell';
+import { formatearFecha } from '../../features/inspection/date';
 import { shareInspection } from '../../features/inspection/shareInspection';
 import { validarCierre } from '../../features/inspection/validation';
 import type { InspeccionSST } from '../../models/sst.models';
 import { StorageService } from '../../services/storage.service';
 
 import './Resumen.css';
-
-const formatDate = (value: string): string => {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' }).format(date);
-};
 
 const isImageSource = (value: string): boolean =>
   value.startsWith('data:image/') || value.startsWith('http') || value.startsWith('/') || value.startsWith('blob:');
@@ -189,7 +182,7 @@ const Resumen = (): JSX.Element => {
             <div className="resumen__meta-row">
               <IonIcon aria-hidden="true" icon={calendarOutline} />
               <dt>Fecha</dt>
-              <dd>{formatDate(inspeccion.fechaInspeccion)}</dd>
+              <dd>{formatearFecha(inspeccion.fechaInspeccion, { dateStyle: 'long' })}</dd>
             </div>
             <div className="resumen__meta-row">
               <IonIcon aria-hidden="true" icon={personOutline} />
@@ -309,7 +302,9 @@ const Resumen = (): JSX.Element => {
 
           <div className="resumen__signature-foot">
             <strong>{inspector}</strong>
-            <span>{inspeccion.firma?.fechaFirma ? formatDate(inspeccion.firma.fechaFirma) : '—'}</span>
+            <span>
+              {inspeccion.firma?.fechaFirma ? formatearFecha(inspeccion.firma.fechaFirma, { dateStyle: 'long' }) : '—'}
+            </span>
           </div>
         </section>
 
