@@ -1,33 +1,6 @@
-import type { InspeccionSST, ListaChequeo } from '../models/sst.models';
+import type { InspeccionSST } from '../models/sst.models';
 
 const STORAGE_KEY = 'sst_inspecciones_locales';
-
-export const LISTAS_BASE: ListaChequeo[] = [
-  {
-    id: 'decreto-1072',
-    titulo: 'Decreto 1072',
-    normativa: 'Decreto 1072 de 2015',
-    descripcion: 'Verificación del cumplimiento del SG-SST según Decreto 1072 de 2015.',
-    totalItems: 45,
-    categorias: 6,
-  },
-  {
-    id: 'resolucion-0312',
-    titulo: 'Resolución 0312',
-    normativa: 'Resolución 0312 de 2019',
-    descripcion: 'Evaluación de Estándares Mínimos del SG-SST según Resolución 0312 de 2019.',
-    totalItems: 62,
-    categorias: 7,
-  },
-  {
-    id: 'riesgos-locativos',
-    titulo: 'Riesgos locativos',
-    normativa: 'Inspección general',
-    descripcion: 'Identificación y control de riesgos locativos en instalaciones y áreas de trabajo.',
-    totalItems: 38,
-    categorias: 5,
-  },
-];
 
 export class StorageService {
   static async obtenerInspecciones(): Promise<InspeccionSST[]> {

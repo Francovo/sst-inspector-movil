@@ -1,13 +1,25 @@
 export type EstadoRespuesta = 'cumple' | 'no_cumple' | 'no_aplica' | null;
 export type EstadoInspeccion = 'borrador' | 'pendiente_sincronizar' | 'sincronizada';
 
+export interface ItemPlantilla {
+  id: string;
+  codigo: string;
+  pregunta: string;
+  guiaVerificacion: string;
+}
+
+export interface CategoriaChequeo {
+  id: string;
+  nombre: string;
+  items: ItemPlantilla[];
+}
+
 export interface ListaChequeo {
   id: string;
   titulo: string;
   normativa: string;
   descripcion: string;
-  totalItems: number;
-  categorias: number;
+  categorias: CategoriaChequeo[];
 }
 
 export interface ItemChequeo {
