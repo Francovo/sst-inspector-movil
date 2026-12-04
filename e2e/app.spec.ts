@@ -345,8 +345,7 @@ test('shows the checklist item counts and opens each list', async ({ page }) => 
   await resolucion.getByRole('button', { name: 'Seleccionar' }).click();
   await expect(page.getByText('Pregunta 1 de 15', { exact: true })).toBeVisible();
 
-  // Full reload: Ionic reuses the cached /inspeccion page when navigating back to it.
-  await page.goto('/listas');
+  await page.getByRole('banner').getByRole('button', { name: 'Volver' }).click();
   await expect(page.getByRole('heading', { name: 'Listas de chequeo SST' })).toBeVisible();
 
   await decreto.getByRole('button', { name: 'Seleccionar' }).click();
