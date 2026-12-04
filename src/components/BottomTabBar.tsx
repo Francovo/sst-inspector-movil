@@ -24,8 +24,8 @@ const TABS: readonly TabItem[] = [
     id: 'inspecciones',
     label: 'Inspecciones',
     icon: clipboardOutline,
-    to: '/listas',
-    activePaths: ['/listas', '/inspeccion', '/firma'],
+    to: '/inspecciones',
+    activePaths: ['/inspecciones', '/inspeccion', '/firma'],
   },
   {
     id: 'evidencias',
@@ -55,7 +55,7 @@ const BottomTabBar = ({ menuId }: BottomTabBarProps): JSX.Element => {
   return (
     <nav aria-label="Navegación principal" className="dashboard-tabbar">
       {TABS.map((tab) => {
-        const active = tab.activePaths.includes(pathname);
+        const active = tab.activePaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
         return (
           <button

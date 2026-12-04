@@ -8,18 +8,19 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import ErrorToast from '../../components/ErrorToast';
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
 import { crearInspeccion } from '../../features/inspection/questions';
+import { siguienteEstadoTrasEdicion } from '../../features/inspection/state';
 import PhotoFileInput from '../../features/media/PhotoFileInput';
 import type { CapturedPhoto } from '../../features/media/photoCapture';
 import { usePhotoCapture } from '../../features/media/usePhotoCapture';
 import type { EstadoRespuesta, EvidenciaFotografica, InspeccionSST, ItemChequeo } from '../../models/sst.models';
 import { getCurrentUser } from '../../services/auth.service';
-import { StorageService } from '../../services/storage.service';
+import { StorageQuotaError, StorageService } from '../../services/storage.service';
 
 import './Formulario.css';
 
@@ -35,6 +36,7 @@ const OPTIONS: readonly {
 type FormLocationState = {
   listaId?: string;
   inspectionId?: string;
+  startItemId?: string;
 };
 
 /**
@@ -42,10 +44,13 @@ type FormLocationState = {
  * observation and an optional photo. The inspection is persisted as a draft
  * after every change so Firma and Resumen can read it from the shared storage.
  */
-const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element => {
+const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; startItemId?: string }): JSX.Element => {
   const navigate = useNavigate();
   const [inspeccion, setInspeccion] = useState<InspeccionSST>(initial);
   const [index, setIndex] = useState(() => {
+    const requested = startItemId ? initial.items.findIndex((item) => item.id === startItemId) : -1;
+    if (requested >= 0) return requested;
+
     const firstUnanswered = initial.items.findIndex((item) => item.respuesta === null);
     return firstUnanswered >= 0 ? firstUnanswered : 0;
   });
@@ -57,9 +62,23 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   const lastItem = index >= total - 1;
   const evidenciaActual = inspeccion.evidencias.find((evidencia) => evidencia.itemId === itemActual?.id);
 
+  const save = async (next: InspeccionSST): Promise<boolean> => {
+    try {
+      await StorageService.guardarInspeccion(next);
+      return true;
+    } catch (error) {
+      setToast(
+        error instanceof StorageQuotaError
+          ? 'No hay espacio en el dispositivo. Libera espacio e intenta de nuevo.'
+          : 'No se pudo guardar la inspección. Intenta de nuevo.',
+      );
+      return false;
+    }
+  };
+
   const persist = (next: InspeccionSST) => {
     setInspeccion(next);
-    void StorageService.guardarInspeccion(next);
+    void save(next);
   };
 
   const updateItem = (changes: Partial<ItemChequeo>) => {
@@ -100,7 +119,7 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   };
 
   const handleSaveObservation = () => {
-    void StorageService.guardarInspeccion(inspeccion);
+    void save(inspeccion);
   };
 
   const handleRemovePhoto = () => {
@@ -118,12 +137,13 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
       return;
     }
 
-    const updated: InspeccionSST = { ...inspeccion, estado: 'borrador' };
-    await StorageService.guardarInspeccion(updated);
+    const updated: InspeccionSST = { ...inspeccion, estado: siguienteEstadoTrasEdicion(inspeccion.estado) };
+    if (!(await save(updated))) return;
+
     setInspeccion(updated);
 
     if (lastItem) {
-      navigate('/firma', { state: { inspectionId: updated.id } });
+      navigate(`/firma/${updated.id}`);
       return;
     }
 
@@ -133,7 +153,8 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
   const handlePrevious = async () => {
     if (index === 0) return;
 
-    await StorageService.guardarInspeccion(inspeccion);
+    if (!(await save(inspeccion))) return;
+
     setIndex((current) => Math.max(current - 1, 0));
   };
 
@@ -283,19 +304,27 @@ const FormularioEditor = ({ initial }: { initial: InspeccionSST }): JSX.Element 
 const Formulario = (): JSX.Element => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { listaId, inspectionId } = (location.state ?? {}) as FormLocationState;
+  const { id } = useParams<{ id?: string }>();
+  const { listaId, inspectionId, startItemId } = (location.state ?? {}) as FormLocationState;
+  const targetId = id ?? inspectionId;
 
-  const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(() =>
-    !inspectionId && listaId ? crearInspeccion(listaId, getCurrentUser()) : null,
-  );
-  const [loading, setLoading] = useState(Boolean(inspectionId) || !listaId);
+  const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
+  const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
+    // Ionic mantiene la página montada al volver: no cargar datos si ya no está activa.
+    if (!location.pathname.startsWith('/inspeccion')) return;
+
     let active = true;
 
-    if (inspectionId) {
-      StorageService.obtenerInspeccionPorId(inspectionId)
+    // Ionic puede reutilizar la página al cambiar de id/lista: reiniciar la carga.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setNotFound(false);
+
+    if (targetId) {
+      StorageService.obtenerInspeccionPorId(targetId)
         .then((stored) => {
           if (!active) return;
           if (stored) setInspeccion(stored);
@@ -308,13 +337,10 @@ const Formulario = (): JSX.Element => {
             setLoading(false);
           }
         });
-
-      return () => {
-        active = false;
-      };
-    }
-
-    if (!listaId) {
+    } else if (listaId) {
+      setInspeccion(crearInspeccion(listaId, getCurrentUser()));
+      setLoading(false);
+    } else {
       // Opened from the "Inspecciones" tab: continue the latest draft.
       StorageService.obtenerInspecciones()
         .then((items) => {
@@ -334,7 +360,7 @@ const Formulario = (): JSX.Element => {
     return () => {
       active = false;
     };
-  }, [inspectionId, listaId, navigate]);
+  }, [location.pathname, targetId, listaId, navigate]);
 
   if (loading) {
     return (
@@ -361,7 +387,7 @@ const Formulario = (): JSX.Element => {
     );
   }
 
-  return <FormularioEditor initial={inspeccion} />;
+  return <FormularioEditor initial={inspeccion} key={inspeccion.id} startItemId={startItemId} />;
 };
 
 export default Formulario;

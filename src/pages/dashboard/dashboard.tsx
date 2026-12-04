@@ -1,4 +1,13 @@
-import { IonContent, IonIcon, IonMenuToggle, IonPage, useIonRouter, useIonToast } from '@ionic/react';
+import {
+  IonContent,
+  IonIcon,
+  IonMenuToggle,
+  IonPage,
+  useIonRouter,
+  useIonToast,
+  useIonViewWillEnter,
+  useIonViewWillLeave,
+} from '@ionic/react';
 import {
   addCircleOutline,
   barChartOutline,
@@ -20,6 +29,7 @@ import BottomTabBar from '../../components/BottomTabBar';
 import SideMenu from '../../components/SideMenu';
 import { useNetworkStatus } from '../../features/network/networkContext';
 import { getCurrentUser, logoutUser, type User } from '../../services/auth.service';
+import { StorageService } from '../../services/storage.service';
 
 import './dashboard.css';
 
@@ -29,6 +39,8 @@ const Dashboard: React.FC = () => {
   const { online } = useNetworkStatus();
 
   const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState({ borradores: 0, pendientes: 0, sincronizadas: 0, errores: 0 });
+  const [menuVisible, setMenuVisible] = useState(true);
 
   // Fecha actual
   const fecha = new Intl.DateTimeFormat('es-CO', {
@@ -50,6 +62,29 @@ const Dashboard: React.FC = () => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(currentUser);
   }, [router]);
+
+  // Cifras reales del almacenamiento local
+  const cargarConteos = () => {
+    StorageService.listarInspecciones()
+      .then((inspecciones) => {
+        setStats({
+          borradores: inspecciones.filter((inspeccion) => inspeccion.estado === 'borrador').length,
+          pendientes: inspecciones.filter((inspeccion) => inspeccion.estado === 'pendiente_sincronizar').length,
+          sincronizadas: inspecciones.filter((inspeccion) => inspeccion.estado === 'sincronizada').length,
+          errores: 0,
+        });
+      })
+      .catch(() => undefined);
+  };
+
+  // Ionic mantiene la página montada al volver: refrescar en cada entrada.
+  useIonViewWillEnter(() => {
+    cargarConteos();
+    setMenuVisible(true);
+  });
+
+  // El menú del dashboard no debe quedar huérfano cuando la página se oculta.
+  useIonViewWillLeave(() => setMenuVisible(false));
 
   // Cerrar sesión
   const handleLogout = () => {
@@ -73,7 +108,7 @@ const Dashboard: React.FC = () => {
   return (
     <IonPage>
       {/* MENÚ LATERAL */}
-      <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />
+      {menuVisible && <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />}
 
       <IonContent fullscreen className="dashboard-content">
         <main id="dashboard-content" className="dashboard-container">
@@ -195,12 +230,12 @@ const Dashboard: React.FC = () => {
               <button
                 type="button"
                 className="shortcut-card"
-                onClick={() => router.push('/inspeccion', 'forward', 'push')}
+                onClick={() => router.push('/inspecciones', 'forward', 'push')}
               >
                 <div className="shortcut-icon-wrapper">
                   <IonIcon icon={clipboardOutline} />
 
-                  <span className="notification-count">3</span>
+                  {stats.pendientes > 0 && <span className="notification-count">{stats.pendientes}</span>}
                 </div>
 
                 <strong>Inspecciones pendientes</strong>
@@ -217,9 +252,9 @@ const Dashboard: React.FC = () => {
               >
                 <IonIcon icon={barChartOutline} />
 
-                <strong>Reportes sincronizados</strong>
+                <strong>Reportes y resumen</strong>
 
-                <p>Consulta tus reportes en la nube</p>
+                <p>Consulta tus inspecciones guardadas</p>
 
                 <IonIcon icon={chevronForwardOutline} className="shortcut-arrow" />
               </button>
@@ -239,22 +274,22 @@ const Dashboard: React.FC = () => {
 
               <div className="summary-stats">
                 <div className="summary-stat">
-                  <strong className="stat-pending">3</strong>
+                  <strong className="stat-pending">{stats.pendientes}</strong>
                   <span>Pendientes</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-completed">5</strong>
-                  <span>Completadas</span>
+                  <strong className="stat-completed">{stats.borradores}</strong>
+                  <span>Borradores</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-synced">8</strong>
+                  <strong className="stat-synced">{stats.sincronizadas}</strong>
                   <span>Sincronizadas</span>
                 </div>
 
                 <div className="summary-stat">
-                  <strong className="stat-errors">0</strong>
+                  <strong className="stat-errors">{stats.errores}</strong>
                   <span>Con errores</span>
                 </div>
               </div>
@@ -278,8 +313,8 @@ const Dashboard: React.FC = () => {
 
                 <p>
                   {online
-                    ? 'Puedes realizar inspecciones y guardar tus datos. Tus reportes se sincronizarán automáticamente.'
-                    : 'Puedes realizar inspecciones y guardar tus datos. Cuando tengas internet, se sincronizarán automáticamente.'}
+                    ? 'Puedes realizar inspecciones y guardar tus datos. Exporta el lote desde Sincronización cuando lo necesites.'
+                    : 'Puedes realizar inspecciones y guardar tus datos. Exporta el lote desde Sincronización cuando quieras.'}
                 </p>
               </div>
             </section>

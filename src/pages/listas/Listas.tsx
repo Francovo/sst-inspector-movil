@@ -15,20 +15,20 @@ import { useNavigate } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
-import { LISTAS_BASE } from '../../services/storage.service';
+import { LISTAS_BASE, contarItems } from '../../features/inspection/checklists';
 import './Listas.css';
 
 /**
- * Catalogue of checklists owned by main's storage service.
+ * Catalogue of checklists exposed by the inspection feature.
  * Selecting one opens the detailed inspection editor with that checklist.
  */
 const CHECKLISTS = LISTAS_BASE.map((lista) => ({
   id: lista.id,
   title: lista.titulo,
   description: lista.descripcion,
-  items: lista.totalItems,
+  items: contarItems(lista),
   reference: lista.normativa,
-  categories: lista.categorias,
+  categories: lista.categorias.length,
 }));
 
 /**

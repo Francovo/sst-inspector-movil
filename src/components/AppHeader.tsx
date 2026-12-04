@@ -1,4 +1,4 @@
-import { IonIcon, IonMenuToggle } from '@ionic/react';
+import { IonIcon, IonMenuToggle, useIonRouter } from '@ionic/react';
 import { chevronBackOutline, cloudOfflineOutline, ellipsisVertical, menuOutline } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,6 +26,7 @@ const AppHeader = ({
   menuId = 'app-menu',
 }: AppHeaderProps): JSX.Element => {
   const navigate = useNavigate();
+  const router = useIonRouter();
   const { online } = useNetworkStatus();
 
   return (
@@ -35,7 +36,10 @@ const AppHeader = ({
           <button
             aria-label="Volver"
             className="sst-header__icon-button"
-            onClick={() => navigate(backTo)}
+            onClick={() => {
+              if (router.canGoBack()) router.goBack();
+              else navigate(backTo);
+            }}
             type="button"
           >
             <IonIcon aria-hidden="true" icon={chevronBackOutline} />

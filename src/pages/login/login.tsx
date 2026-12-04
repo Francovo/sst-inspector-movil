@@ -181,8 +181,8 @@ const Login: React.FC = () => {
               <div>
                 <h3>Modo sin conexión</h3>
                 <p>
-                  Puedes realizar inspecciones, guardar tus datos y evidencias, incluso sin internet. Se sincronizarán
-                  automáticamente cuando tengas conexión.
+                  Puedes realizar inspecciones, guardar tus datos y evidencias, incluso sin internet. Exporta el lote
+                  desde Sincronización cuando quieras compartirlo.
                 </p>
               </div>
             </div>
@@ -202,8 +202,8 @@ const Login: React.FC = () => {
 
             <div className="footer-item">
               <IonIcon icon={cloudDoneOutline} />
-              <span>Sincroniza</span>
-              <small>cuando tengas conexión</small>
+              <span>Exporta</span>
+              <small>desde Sincronización</small>
             </div>
           </footer>
 

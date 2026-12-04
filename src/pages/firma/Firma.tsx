@@ -1,17 +1,25 @@
 import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
-import { arrowForwardOutline, briefcaseOutline, checkmarkCircle, createOutline, personOutline } from 'ionicons/icons';
+import {
+  arrowForwardOutline,
+  briefcaseOutline,
+  checkmarkCircle,
+  createOutline,
+  personOutline,
+  warning,
+} from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
 import SignaturePad from '../../components/SignaturePad';
 import Stepper from '../../components/Stepper';
 import TextField from '../../components/form/TextField';
+import { primerItemInvalido, validarCierre, type ResultadoValidacion } from '../../features/inspection/validation';
 import { lightImpact } from '../../features/native/haptics';
 import type { InspeccionSST } from '../../models/sst.models';
-import { StorageService } from '../../services/storage.service';
+import { StorageQuotaError, StorageService } from '../../services/storage.service';
 
 import './Firma.css';
 
@@ -29,14 +37,18 @@ type FirmaLocationState = {
 const Firma = (): JSX.Element => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id } = useParams<{ id?: string }>();
   const { inspectionId } = (location.state ?? {}) as FirmaLocationState;
+  const targetId = id ?? inspectionId;
 
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [nombre, setNombre] = useState('');
   const [cargo, setCargo] = useState('Inspector SST');
   const [firma, setFirma] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoValidacion | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,8 +57,8 @@ const Firma = (): JSX.Element => {
     const load = async () => {
       let stored: InspeccionSST | null;
 
-      if (inspectionId) {
-        stored = (await StorageService.obtenerInspeccionPorId(inspectionId)) ?? null;
+      if (targetId) {
+        stored = (await StorageService.obtenerInspeccionPorId(targetId)) ?? null;
       } else {
         const items = await StorageService.obtenerInspecciones();
         stored = items.find((item) => item.estado === 'borrador') ?? items[0] ?? null;
@@ -66,23 +78,19 @@ const Firma = (): JSX.Element => {
     };
 
     load().catch(() => {
-      if (active) setLoading(false);
+      if (active) {
+        setLoadError(true);
+        setLoading(false);
+      }
     });
 
     return () => {
       active = false;
     };
-  }, [inspectionId]);
+  }, [targetId]);
 
   const handleSave = async () => {
     if (!inspeccion) return;
-
-    if (!nombre.trim() || !cargo.trim() || !firma) {
-      setToast('Completa el nombre, el cargo y la firma antes de continuar.');
-      return;
-    }
-
-    setSaving(true);
 
     const updated: InspeccionSST = {
       ...inspeccion,
@@ -90,18 +98,33 @@ const Firma = (): JSX.Element => {
       firma: {
         nombre: nombre.trim(),
         cargo: cargo.trim(),
-        firmaBase64: firma,
+        firmaBase64: firma ?? '',
         fechaFirma: new Date().toISOString(),
       },
       estado: 'pendiente_sincronizar',
     };
 
+    const cierre = validarCierre(updated);
+
+    if (!cierre.valida) {
+      setResultado(cierre);
+      setToast('No se puede cerrar la inspección: revisa los pendientes.');
+      return;
+    }
+
+    setResultado(null);
+    setSaving(true);
+
     try {
       await StorageService.guardarInspeccion(updated);
       lightImpact();
-      navigate('/resumen', { state: { inspectionId: updated.id } });
-    } catch {
-      setToast('No se pudo guardar la firma. Intenta de nuevo.');
+      navigate(`/resumen/${updated.id}`);
+    } catch (error) {
+      setToast(
+        error instanceof StorageQuotaError
+          ? 'No hay espacio en el dispositivo. Libera espacio e intenta de nuevo.'
+          : 'No se pudo guardar la firma. Intenta de nuevo.',
+      );
       setSaving(false);
     }
   };
@@ -122,7 +145,11 @@ const Firma = (): JSX.Element => {
       <PageShell header={{ backTo: '/inspeccion' }}>
         <div className="firma firma--center">
           <h2 className="firma__empty-title">No hay una inspección para firmar</h2>
-          <p>Completa el formulario antes de registrar la firma.</p>
+          <p>
+            {loadError
+              ? 'No se pudo leer la inspección guardada. Intenta de nuevo.'
+              : 'Completa el formulario antes de registrar la firma.'}
+          </p>
           <IonButton className="sst-action" expand="block" routerLink="/listas">
             Ver listas de chequeo
           </IonButton>
@@ -156,7 +183,10 @@ const Firma = (): JSX.Element => {
             icon={personOutline}
             id="responsable-nombre"
             label="Nombre *"
-            onChange={(event) => setNombre(event.target.value)}
+            onChange={(event) => {
+              setNombre(event.target.value);
+              setResultado(null);
+            }}
             placeholder="Ingresa tu nombre completo"
             type="text"
             value={nombre}
@@ -166,7 +196,10 @@ const Firma = (): JSX.Element => {
             icon={briefcaseOutline}
             id="responsable-cargo"
             label="Cargo *"
-            onChange={(event) => setCargo(event.target.value)}
+            onChange={(event) => {
+              setCargo(event.target.value);
+              setResultado(null);
+            }}
             placeholder="Ingresa tu cargo o rol"
             type="text"
             value={cargo}
@@ -175,9 +208,13 @@ const Firma = (): JSX.Element => {
           <div className="sst-field">
             <span className="sst-field__label">Firma del responsable *</span>
             <SignaturePad
-              onClear={() => setFirma(null)}
+              onClear={() => {
+                setFirma(null);
+                setResultado(null);
+              }}
               onSave={(signature) => {
                 setFirma(signature);
+                setResultado(null);
                 lightImpact();
               }}
             />
@@ -190,6 +227,34 @@ const Firma = (): JSX.Element => {
             </p>
           )}
         </section>
+
+        {resultado && !resultado.valida && (
+          <section aria-labelledby="firma-cierre-title" className="sst-card firma__errors" role="alert">
+            <div className="firma__errors-head">
+              <IonIcon aria-hidden="true" icon={warning} />
+              <h3 id="firma-cierre-title">No se puede cerrar la inspección</h3>
+            </div>
+            <p className="firma__errors-hint">Corrige estos pendientes antes de continuar:</p>
+            <ul className="firma__errors-list">
+              {resultado.errores.map((error, position) => (
+                <li key={`${error.codigo}-${error.itemId ?? 'firma'}-${position}`}>{error.mensaje}</li>
+              ))}
+            </ul>
+            <IonButton
+              className="sst-action sst-action--ghost"
+              expand="block"
+              fill="outline"
+              onClick={() =>
+                navigate(`/inspeccion/${inspeccion.id}`, {
+                  state: { startItemId: primerItemInvalido(resultado) },
+                })
+              }
+            >
+              <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
+              Revisar inspección
+            </IonButton>
+          </section>
+        )}
 
         <IonButton
           className="sst-action sst-action--cta"

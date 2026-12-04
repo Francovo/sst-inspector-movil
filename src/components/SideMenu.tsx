@@ -45,8 +45,8 @@ const MENU_ITEMS: readonly MenuItem[] = [
     id: 'inspecciones',
     label: 'Inspecciones',
     icon: clipboardOutline,
-    to: '/listas',
-    activePaths: ['/listas', '/inspeccion', '/firma'],
+    to: '/inspecciones',
+    activePaths: ['/inspecciones', '/inspeccion', '/firma'],
   },
   {
     id: 'evidencias',
@@ -112,7 +112,7 @@ const SideMenu = ({ menuId, contentId, onLogout }: SideMenuProps): JSX.Element =
 
         <IonList className="side-menu-list">
           {MENU_ITEMS.map((item) => {
-            const active = item.activePaths.includes(pathname);
+            const active = item.activePaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
             return (
               <IonMenuToggle key={item.id} menu={menuId} autoHide>
