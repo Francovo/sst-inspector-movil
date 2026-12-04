@@ -23,7 +23,7 @@ make test-e2e
 make assets
 ```
 
-`make test` ejecuta unitarios + E2E completos. `make test-e2e` solo Playwright.
+`make test` ejecuta los unitarios (Vitest). `make test-e2e` ejecuta Playwright completo. El gate de cierre usa ambos.
 
 ## Regla por fase
 

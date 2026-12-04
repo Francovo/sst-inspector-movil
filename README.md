@@ -20,8 +20,9 @@ Los comandos de Node se ejecutan dentro del contenedor `dev`.
 | --- | --- |
 | `make dev` | Dev server en `http://localhost:5173` |
 | `make prod` | Build de producción con nginx en `http://localhost:8080` |
-| `make test` | Suite unitaria + E2E completa |
+| `make test` | Suite unitaria (Vitest) |
 | `make test-file FILE=src/...` | Un archivo Vitest |
+| `make test-e2e` | Suite E2E completa |
 | `make test-e2e-file FILE=e2e/app.spec.ts` | Un archivo Playwright |
 | `make lint` | ESLint + typecheck E2E + Prettier |
 | `make typecheck` | `tsc --noEmit` |
