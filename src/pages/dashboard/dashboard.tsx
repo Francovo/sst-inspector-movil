@@ -6,6 +6,7 @@ import {
   useIonRouter,
   useIonToast,
   useIonViewWillEnter,
+  useIonViewWillLeave,
 } from '@ionic/react';
 import {
   addCircleOutline,
@@ -39,6 +40,7 @@ const Dashboard: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [stats, setStats] = useState({ borradores: 0, pendientes: 0, sincronizadas: 0, errores: 0 });
+  const [menuVisible, setMenuVisible] = useState(true);
 
   // Fecha actual
   const fecha = new Intl.DateTimeFormat('es-CO', {
@@ -78,7 +80,11 @@ const Dashboard: React.FC = () => {
   // Ionic mantiene la página montada al volver: refrescar en cada entrada.
   useIonViewWillEnter(() => {
     cargarConteos();
+    setMenuVisible(true);
   });
+
+  // El menú del dashboard no debe quedar huérfano cuando la página se oculta.
+  useIonViewWillLeave(() => setMenuVisible(false));
 
   // Cerrar sesión
   const handleLogout = () => {
@@ -102,7 +108,7 @@ const Dashboard: React.FC = () => {
   return (
     <IonPage>
       {/* MENÚ LATERAL */}
-      <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />
+      {menuVisible && <SideMenu menuId="dashboard-menu" contentId="dashboard-content" onLogout={handleLogout} />}
 
       <IonContent fullscreen className="dashboard-content">
         <main id="dashboard-content" className="dashboard-container">
