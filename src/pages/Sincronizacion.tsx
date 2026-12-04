@@ -1,4 +1,4 @@
-import { IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonIcon, IonSpinner, IonToast, useIonViewWillEnter } from '@ionic/react';
 import {
   alertCircleOutline,
   checkmarkCircleOutline,
@@ -10,7 +10,7 @@ import {
   timeOutline,
 } from 'ionicons/icons';
 import type { ChangeEvent, JSX } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import PageHeading from '../components/PageHeading';
@@ -68,28 +68,36 @@ const Sincronizacion = (): JSX.Element => {
   const [toast, setToast] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const inputAcuse = useRef<HTMLInputElement>(null);
+  const ultimaCarga = useRef(0);
+
+  const cargar = useCallback(async (): Promise<void> => {
+    const solicitud = ++ultimaCarga.current;
+
+    try {
+      const [items, registros] = await Promise.all([StorageService.listarInspecciones(), obtenerLotesSync()]);
+
+      if (solicitud !== ultimaCarga.current) return;
+
+      setInspecciones(items);
+      setLotes(registros);
+      setErrorCarga(false);
+    } catch {
+      if (solicitud === ultimaCarga.current) setErrorCarga(true);
+    } finally {
+      if (solicitud === ultimaCarga.current) setCargando(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let activo = true;
+    // El estado vive en localStorage, fuera de React: recargar tras exportar/importar.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void cargar();
+  }, [cargar, recarga]);
 
-    Promise.all([StorageService.listarInspecciones(), obtenerLotesSync()])
-      .then(([items, registros]) => {
-        if (!activo) return;
-        setInspecciones(items);
-        setLotes(registros);
-        setErrorCarga(false);
-      })
-      .catch(() => {
-        if (activo) setErrorCarga(true);
-      })
-      .finally(() => {
-        if (activo) setCargando(false);
-      });
-
-    return () => {
-      activo = false;
-    };
-  }, [recarga]);
+  // Ionic mantiene la página montada al volver: refrescar en cada entrada.
+  useIonViewWillEnter(() => {
+    void cargar();
+  });
 
   const pendientes = contarPendientes(inspecciones);
   const validas = filtrarPendientesValidas(inspecciones).length;
