@@ -313,6 +313,9 @@ const Formulario = (): JSX.Element => {
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
+    // Ionic mantiene la página montada al volver: no cargar datos si ya no está activa.
+    if (!location.pathname.startsWith('/inspeccion')) return;
+
     let active = true;
 
     // Ionic puede reutilizar la página al cambiar de id/lista: reiniciar la carga.
@@ -357,7 +360,7 @@ const Formulario = (): JSX.Element => {
     return () => {
       active = false;
     };
-  }, [targetId, listaId, navigate]);
+  }, [location.pathname, targetId, listaId, navigate]);
 
   if (loading) {
     return (
