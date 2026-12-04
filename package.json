@@ -15,7 +15,9 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:file": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:file": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
