@@ -68,6 +68,11 @@ export class StorageService {
     guardarEnAlmacenamiento(actuales);
   }
 
+  /** Replaces the whole collection in one write; timestamps are preserved. */
+  static async guardarInspecciones(inspecciones: InspeccionSST[]): Promise<void> {
+    guardarEnAlmacenamiento(inspecciones.map(normalizarInspeccion));
+  }
+
   static async obtenerInspeccionPorId(id: string): Promise<InspeccionSST | undefined> {
     const actuales = await this.listarInspecciones();
     return actuales.find((i) => i.id === id);

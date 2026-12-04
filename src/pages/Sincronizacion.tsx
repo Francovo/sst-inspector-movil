@@ -1,206 +1,370 @@
+import { IonIcon, IonSpinner, IonToast } from '@ionic/react';
 import {
-  IonBadge,
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonPage,
-  IonSpinner,
-  IonTitle,
-  IonToast,
-  IonToolbar,
-} from '@ionic/react';
-import { cloudDoneOutline, cloudOfflineOutline, refreshOutline } from 'ionicons/icons';
-import { useEffect, useState } from 'react';
+  alertCircleOutline,
+  checkmarkCircleOutline,
+  cloudDownloadOutline,
+  cloudOfflineOutline,
+  cloudUploadOutline,
+  documentTextOutline,
+  informationCircleOutline,
+  timeOutline,
+} from 'ionicons/icons';
+import type { ChangeEvent, JSX } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import type { InspeccionSST } from '../models/sst.models';
+import PageHeading from '../components/PageHeading';
+import PageShell from '../components/PageShell';
+import { useNetworkStatus } from '../features/network/networkContext';
+import { contarPendientes, filtrarPendientesValidas } from '../features/sync/sync.batch';
+import { SyncError } from '../features/sync/sync.receipt';
+import { obtenerLotesSync } from '../features/sync/sync.storage';
+import type { SyncBatchRecord, SyncImportResult } from '../features/sync/sync.types';
+import { exportarPendientes, importarAcuse } from '../features/sync/syncFile.service';
+import type { EstadoInspeccion, InspeccionSST } from '../models/sst.models';
 import { StorageService } from '../services/storage.service';
 
 import './Sincronizacion.css';
 
-const Sincronizacion: React.FC = () => {
+const ESTADO_TEXTO: Record<EstadoInspeccion, string> = {
+  borrador: 'Borrador',
+  pendiente_sincronizar: 'Pendiente',
+  sincronizada: 'Sincronizada',
+};
+
+const ESTADO_CLASE: Record<EstadoInspeccion, string> = {
+  borrador: 'sync__badge--draft',
+  pendiente_sincronizar: 'sst-badge--warning',
+  sincronizada: 'sst-badge--success',
+};
+
+const formatearFecha = (valor: string): string => {
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return valor;
+
+  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(fecha);
+};
+
+const describirError = (error: unknown): string =>
+  error instanceof SyncError ? error.message : 'Ocurrió un error inesperado. Intenta de nuevo.';
+
+const resumirAcuse = (resultado: SyncImportResult): string => {
+  const partes = [`${resultado.aceptadas} aceptadas`, `${resultado.rechazadas} rechazadas`];
+
+  if (resultado.yaSincronizadas > 0) {
+    partes.push(`${resultado.yaSincronizadas} ya sincronizadas`);
+  }
+
+  if (resultado.errores.length > 0) {
+    partes.push(`${resultado.errores.length} con error`);
+  }
+
+  return `Acuse aplicado: ${partes.join(', ')}.`;
+};
+
+const Sincronizacion = (): JSX.Element => {
+  const { online } = useNetworkStatus();
   const [inspecciones, setInspecciones] = useState<InspeccionSST[]>([]);
-  const [sincronizando, setSincronizando] = useState(false);
-  const [mensaje, setMensaje] = useState('');
+  const [lotes, setLotes] = useState<SyncBatchRecord[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [resultado, setResultado] = useState<SyncImportResult | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  const inputAcuse = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    let active = true;
+    let activo = true;
 
-    StorageService.obtenerInspecciones()
-      .then((datos) => {
-        if (active) setInspecciones(datos);
+    Promise.all([StorageService.listarInspecciones(), obtenerLotesSync()])
+      .then(([items, registros]) => {
+        if (!activo) return;
+        setInspecciones(items);
+        setLotes(registros);
+        setErrorCarga(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (activo) setErrorCarga(true);
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
 
     return () => {
-      active = false;
+      activo = false;
     };
-  }, []);
+  }, [recarga]);
 
-  const pendientes = inspecciones.filter((inspeccion) => inspeccion.estado === 'pendiente_sincronizar').length;
-
-  const sincronizadas = inspecciones.filter((inspeccion) => inspeccion.estado === 'sincronizada').length;
-
+  const pendientes = contarPendientes(inspecciones);
+  const validas = filtrarPendientesValidas(inspecciones).length;
+  const invalidas = pendientes - validas;
   const borradores = inspecciones.filter((inspeccion) => inspeccion.estado === 'borrador').length;
+  const sincronizadas = inspecciones.filter((inspeccion) => inspeccion.estado === 'sincronizada').length;
+  const ultimoLote = lotes[0];
 
-  const sincronizar = async () => {
-    if (pendientes === 0) {
-      setMensaje('No hay inspecciones pendientes por sincronizar');
-      return;
-    }
-
-    setSincronizando(true);
-
-    const actualizadas = inspecciones.map((inspeccion) => {
-      if (inspeccion.estado === 'pendiente_sincronizar') {
-        return {
-          ...inspeccion,
-          estado: 'sincronizada' as const,
-        };
-      }
-
-      return inspeccion;
-    });
-
-    for (const inspeccion of actualizadas) {
-      await StorageService.guardarInspeccion(inspeccion);
-    }
-
-    setInspecciones(actualizadas);
-    setSincronizando(false);
-
-    setMensaje('Sincronización completada correctamente');
+  const reintentar = () => {
+    setCargando(true);
+    setErrorCarga(false);
+    setRecarga((valor) => valor + 1);
   };
 
-  const obtenerColorEstado = (estado: InspeccionSST['estado']) => {
-    switch (estado) {
-      case 'sincronizada':
-        return 'success';
+  const manejarExportacion = async (): Promise<void> => {
+    setExportando(true);
 
-      case 'pendiente_sincronizar':
-        return 'warning';
+    try {
+      const { batch, excluidas, compartido } = await exportarPendientes();
+      const total = batch.inspections.length;
+      const resumen =
+        excluidas > 0
+          ? `Lote de ${total} inspecciones generado. ${excluidas} pendientes quedaron fuera por validación.`
+          : `Lote de ${total} inspecciones generado correctamente.`;
 
-      default:
-        return 'medium';
+      setToast(compartido ? resumen : `El archivo no se compartió. ${resumen}`);
+      setRecarga((valor) => valor + 1);
+    } catch (error) {
+      setToast(describirError(error));
+    } finally {
+      setExportando(false);
     }
   };
 
-  const obtenerTextoEstado = (estado: InspeccionSST['estado']) => {
-    switch (estado) {
-      case 'sincronizada':
-        return 'Sincronizada';
+  const manejarArchivo = async (evento: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
 
-      case 'pendiente_sincronizar':
-        return 'Pendiente';
+    if (!archivo) return;
 
-      default:
-        return 'Borrador';
+    setImportando(true);
+
+    try {
+      const aplicado = await importarAcuse(archivo);
+      setResultado(aplicado);
+      setToast(resumirAcuse(aplicado));
+      setRecarga((valor) => valor + 1);
+    } catch (error) {
+      setToast(describirError(error));
+    } finally {
+      setImportando(false);
     }
   };
 
   return (
-    <IonPage>
-      <IonHeader>
-        <IonToolbar className="sync-toolbar">
-          <IonTitle>Estado de sincronización</IonTitle>
-        </IonToolbar>
-      </IonHeader>
+    <PageShell
+      header={{ withMenu: true }}
+      overlay={
+        <IonToast
+          duration={3500}
+          isOpen={toast !== null}
+          message={toast ?? ''}
+          onDidDismiss={() => setToast(null)}
+          position="top"
+        />
+      }
+    >
+      <div className="sync">
+        <PageHeading
+          icon={cloudUploadOutline}
+          subtitle="Sincronización manual por archivos; no hay API central."
+          title="Sincronización"
+        />
 
-      <IonContent className="sync-content">
-        <div className="sync-container">
-          <IonCard className="conexion-card">
-            <IonCardContent className="conexion-content">
-              <IonIcon icon={cloudDoneOutline} className="conexion-icon" />
-
-              <div>
-                <strong>Con conexión</strong>
-                <p>Dispositivo disponible para sincronización</p>
-              </div>
-            </IonCardContent>
-          </IonCard>
-
-          <div className="resumen-estados">
-            <IonCard className="resumen-card pendiente">
-              <IonCardContent>
-                <strong>{pendientes}</strong>
-                <span>Pendientes</span>
-              </IonCardContent>
-            </IonCard>
-
-            <IonCard className="resumen-card sincronizada">
-              <IonCardContent>
-                <strong>{sincronizadas}</strong>
-                <span>Sincronizadas</span>
-              </IonCardContent>
-            </IonCard>
-
-            <IonCard className="resumen-card borrador">
-              <IonCardContent>
-                <strong>{borradores}</strong>
-                <span>Borradores</span>
-              </IonCardContent>
-            </IonCard>
+        <div className={`sst-note ${online ? 'sst-note--info' : 'sync__note--offline'}`}>
+          <IonIcon aria-hidden="true" icon={online ? informationCircleOutline : cloudOfflineOutline} />
+          <div>
+            <h3>{online ? 'Con conexión a Internet' : 'Sin conexión'}</h3>
+            <p>
+              {online
+                ? 'La sincronización con un servidor central no está disponible: exporta e importa los archivos JSON manualmente.'
+                : 'Puedes exportar e importar los archivos JSON igualmente; todo el intercambio ocurre en este dispositivo.'}
+            </p>
           </div>
-
-          <IonButton expand="block" className="boton-sincronizar" disabled={sincronizando} onClick={sincronizar}>
-            {sincronizando ? (
-              <>
-                <IonSpinner name="crescent" />
-                &nbsp; Sincronizando...
-              </>
-            ) : (
-              <>
-                <IonIcon slot="start" icon={refreshOutline} />
-                Sincronizar ahora
-              </>
-            )}
-          </IonButton>
-
-          <h2 className="titulo-inspecciones">Inspecciones</h2>
-
-          {inspecciones.length === 0 ? (
-            <IonCard className="sin-registros">
-              <IonCardContent>
-                <IonIcon icon={cloudOfflineOutline} className="sin-registros-icon" />
-
-                <p>No hay inspecciones guardadas.</p>
-              </IonCardContent>
-            </IonCard>
-          ) : (
-            <IonList className="lista-inspecciones">
-              {inspecciones.map((inspeccion) => (
-                <IonItem key={inspeccion.id} button detail routerLink={`/resumen/${inspeccion.id}`}>
-                  <IonLabel>
-                    <h2>{inspeccion.codigoReporte}</h2>
-
-                    <p>{inspeccion.empresa}</p>
-
-                    <p>{inspeccion.sedeArea}</p>
-                  </IonLabel>
-
-                  <IonBadge slot="end" color={obtenerColorEstado(inspeccion.estado)}>
-                    {obtenerTextoEstado(inspeccion.estado)}
-                  </IonBadge>
-                </IonItem>
-              ))}
-            </IonList>
-          )}
         </div>
 
-        <IonToast
-          isOpen={mensaje !== ''}
-          message={mensaje}
-          duration={2500}
-          position="bottom"
-          onDidDismiss={() => setMensaje('')}
-        />
-      </IonContent>
-    </IonPage>
+        <section aria-label="Estado de las inspecciones" className="sync__stats">
+          <div className="sst-card sync__stat sync__stat--draft">
+            <strong>{borradores}</strong>
+            <span>Borradores</span>
+          </div>
+          <div className="sst-card sync__stat sync__stat--pending">
+            <strong>{pendientes}</strong>
+            <span>Pendientes</span>
+          </div>
+          <div className="sst-card sync__stat sync__stat--synced">
+            <strong>{sincronizadas}</strong>
+            <span>Sincronizadas</span>
+          </div>
+        </section>
+
+        <div className="sync__actions">
+          <section className="sst-card sync__panel">
+            <h2>Exportar pendientes</h2>
+            <p>Genera un JSON con las inspecciones pendientes que ya cumplen los requisitos de cierre.</p>
+            <p className="sync__meta">
+              {validas} listas para exportar
+              {invalidas > 0 ? ` · ${invalidas} pendientes no válidas` : ''}
+            </p>
+            <button
+              className="sst-button sst-button--primary sst-button--block"
+              disabled={cargando || validas === 0 || exportando}
+              onClick={() => void manejarExportacion()}
+              type="button"
+            >
+              {exportando ? (
+                <IonSpinner aria-label="Generando lote" name="crescent" />
+              ) : (
+                <IonIcon aria-hidden="true" icon={cloudDownloadOutline} />
+              )}
+              {exportando ? 'Generando lote…' : 'Exportar pendientes'}
+            </button>
+            <small>En Android se abre el menú para compartir el archivo; en web se descarga.</small>
+          </section>
+
+          <section className="sst-card sync__panel">
+            <h2>Importar acuse</h2>
+            <p>Selecciona el archivo de acuse que devolvió el procesamiento del lote.</p>
+            <button
+              className="sst-button sst-button--outline sst-button--block"
+              disabled={cargando || importando}
+              onClick={() => inputAcuse.current?.click()}
+              type="button"
+            >
+              {importando ? (
+                <IonSpinner aria-label="Aplicando acuse" name="crescent" />
+              ) : (
+                <IonIcon aria-hidden="true" icon={cloudUploadOutline} />
+              )}
+              {importando ? 'Aplicando acuse…' : 'Importar acuse'}
+            </button>
+            <input
+              accept="application/json"
+              className="sync__file"
+              onChange={(evento) => void manejarArchivo(evento)}
+              ref={inputAcuse}
+              type="file"
+            />
+            <small>Solo se aceptan acuses de hasta 10 MB.</small>
+          </section>
+        </div>
+
+        <section className="sst-card sync__panel">
+          <h2>Último lote</h2>
+          {ultimoLote ? (
+            <>
+              <dl className="sync__details">
+                <div>
+                  <dt>Lote</dt>
+                  <dd>{ultimoLote.batchId}</dd>
+                </div>
+                <div>
+                  <dt>Exportado</dt>
+                  <dd>{formatearFecha(ultimoLote.exportedAt)}</dd>
+                </div>
+                <div>
+                  <dt>Inspecciones</dt>
+                  <dd>
+                    {ultimoLote.total}
+                    {ultimoLote.excluidas > 0 ? ` (+${ultimoLote.excluidas} fuera)` : ''}
+                  </dd>
+                </div>
+              </dl>
+              <div className={`sync__receipt${ultimoLote.acuse ? ' sync__receipt--done' : ''}`}>
+                <IonIcon aria-hidden="true" icon={ultimoLote.acuse ? checkmarkCircleOutline : alertCircleOutline} />
+                {ultimoLote.acuse ? (
+                  <p>
+                    Acuse del {formatearFecha(ultimoLote.acuse.processedAt)}: {ultimoLote.acuse.aceptadas} aceptadas,{' '}
+                    {ultimoLote.acuse.rechazadas} rechazadas, {ultimoLote.acuse.yaSincronizadas} ya sincronizadas.
+                  </p>
+                ) : (
+                  <p>Sin acuse importado todavía.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="sync__empty-line">Aún no has exportado ningún lote en este dispositivo.</p>
+          )}
+        </section>
+
+        {resultado && (
+          <section aria-live="polite" className="sst-card sync__panel">
+            <h2>Resultado del último acuse</h2>
+            <dl className="sync__result">
+              <div>
+                <dt>Aceptadas</dt>
+                <dd>{resultado.aceptadas}</dd>
+              </div>
+              <div>
+                <dt>Rechazadas</dt>
+                <dd>{resultado.rechazadas}</dd>
+              </div>
+              <div>
+                <dt>Ya sincronizadas</dt>
+                <dd>{resultado.yaSincronizadas}</dd>
+              </div>
+              <div>
+                <dt>Errores</dt>
+                <dd>{resultado.errores.length}</dd>
+              </div>
+            </dl>
+            {resultado.errores.length > 0 && (
+              <ul className="sync__errors">
+                {resultado.errores.map((error, indice) => (
+                  <li key={`${indice}-${error}`}>{error}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <section className="sync__history">
+          <h2>Inspecciones en este dispositivo</h2>
+          {cargando ? (
+            <div className="sync__center">
+              <IonSpinner name="crescent" />
+              <p>Cargando las inspecciones…</p>
+            </div>
+          ) : errorCarga ? (
+            <section className="sst-card sync__empty">
+              <IonIcon aria-hidden="true" icon={alertCircleOutline} />
+              <h3>No se pudieron leer las inspecciones</h3>
+              <p>Revisa el almacenamiento del dispositivo e intenta de nuevo.</p>
+              <button className="sst-button sst-button--outline" onClick={reintentar} type="button">
+                Reintentar
+              </button>
+            </section>
+          ) : inspecciones.length === 0 ? (
+            <section className="sst-card sync__empty">
+              <IonIcon aria-hidden="true" icon={documentTextOutline} />
+              <h3>No hay inspecciones guardadas</h3>
+              <p>Completa una inspección y fírmala para poder exportarla.</p>
+            </section>
+          ) : (
+            <ul className="sync__list">
+              {inspecciones.map((inspeccion) => (
+                <li key={inspeccion.id}>
+                  <Link className="sst-card sync__item" to={`/resumen/${inspeccion.id}`}>
+                    <span className="sync__item-copy">
+                      <strong>{inspeccion.codigoReporte}</strong>
+                      <span>
+                        {inspeccion.empresa} · {inspeccion.sedeArea}
+                      </span>
+                      <span className="sync__item-date">
+                        <IonIcon aria-hidden="true" icon={timeOutline} />
+                        {formatearFecha(inspeccion.actualizadaEn)}
+                      </span>
+                    </span>
+                    <span className={`sst-badge ${ESTADO_CLASE[inspeccion.estado]}`}>
+                      {ESTADO_TEXTO[inspeccion.estado]}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </PageShell>
   );
 };
 
