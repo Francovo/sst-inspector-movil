@@ -287,8 +287,36 @@ test('blocks the closure of an inspection with unanswered items', async ({ page 
 
   await page.getByRole('button', { name: /revisar inspección/i }).click();
 
-  await expect(page).toHaveURL(/\/inspeccion\/insp-incomplete$/);
+  await expect(page).toHaveURL(/\/inspeccion\/insp-incomplete\?item=item-1$/);
   await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: DEMO_INCOMPLETE_DRAFT.items[0].pregunta })).toBeVisible();
+});
+
+test('edits a saved inspection from the summary', async ({ page }) => {
+  await seedInspection(page);
+  await page.goto('/resumen/insp-e2e');
+
+  await expect(page.getByRole('heading', { name: 'Resumen de inspección' })).toBeVisible();
+
+  await page.getByRole('button', { name: /editar inspección/i }).click();
+
+  await expect(page).toHaveURL(/\/inspeccion\/insp-e2e$/);
+  await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+});
+
+test('reopens synchronization after visiting another section', async ({ page }) => {
+  await seedUser(page, true);
+  await seedInspection(page);
+  await page.goto('/dashboard');
+
+  await page.getByRole('button', { name: 'Ver sincronización' }).click();
+  await expect(page.getByRole('heading', { name: 'Sincronización' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Inicio' }).click();
+  await page.getByRole('button', { name: 'Ver sincronización' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Sincronización' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /exportar pendientes/i })).toBeVisible();
 });
 
 test('lists the saved inspections and follows their deep links', async ({ page }) => {
