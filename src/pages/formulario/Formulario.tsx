@@ -308,14 +308,15 @@ const Formulario = (): JSX.Element => {
   const { listaId, inspectionId, startItemId } = (location.state ?? {}) as FormLocationState;
   const targetId = id ?? inspectionId;
 
-  const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(() =>
-    !targetId && listaId ? crearInspeccion(listaId, getCurrentUser()) : null,
-  );
-  const [loading, setLoading] = useState(Boolean(targetId) || !listaId);
+  const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
+  const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let active = true;
+
+    setLoading(true);
+    setNotFound(false);
 
     if (targetId) {
       StorageService.obtenerInspeccionPorId(targetId)
@@ -331,13 +332,10 @@ const Formulario = (): JSX.Element => {
             setLoading(false);
           }
         });
-
-      return () => {
-        active = false;
-      };
-    }
-
-    if (!listaId) {
+    } else if (listaId) {
+      setInspeccion(crearInspeccion(listaId, getCurrentUser()));
+      setLoading(false);
+    } else {
       // Opened from the "Inspecciones" tab: continue the latest draft.
       StorageService.obtenerInspecciones()
         .then((items) => {
