@@ -315,6 +315,8 @@ const Formulario = (): JSX.Element => {
   useEffect(() => {
     let active = true;
 
+    // Ionic puede reutilizar la página al cambiar de id/lista: reiniciar la carga.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setNotFound(false);
 
