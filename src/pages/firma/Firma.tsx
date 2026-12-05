@@ -1,4 +1,4 @@
-import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonSpinner, IonToast, useIonRouter } from '@ionic/react';
 import {
   arrowForwardOutline,
   briefcaseOutline,
@@ -9,7 +9,7 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
@@ -35,7 +35,7 @@ type FirmaLocationState = {
  * person's signature and moves the report to "pendiente de sincronizar".
  */
 const Firma = (): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
   const { inspectionId } = (location.state ?? {}) as FirmaLocationState;
@@ -118,7 +118,7 @@ const Firma = (): JSX.Element => {
     try {
       await StorageService.guardarInspeccion(updated);
       lightImpact();
-      navigate(`/resumen/${updated.id}`);
+      router.push(`/resumen/${updated.id}`);
     } catch (error) {
       setToast(
         error instanceof StorageQuotaError
@@ -244,11 +244,13 @@ const Firma = (): JSX.Element => {
               className="sst-action sst-action--ghost"
               expand="block"
               fill="outline"
-              onClick={() =>
-                navigate(`/inspeccion/${inspeccion.id}`, {
-                  state: { startItemId: primerItemInvalido(resultado) },
-                })
-              }
+              onClick={() => {
+                const itemId = primerItemInvalido(resultado);
+                const query = itemId ? `?item=${encodeURIComponent(itemId)}` : '';
+
+                // Reiniciar la pila evita reutilizar una página cacheada que Ionic deja invisible.
+                router.navigateRoot(`/inspeccion/${inspeccion.id}${query}`);
+              }}
             >
               <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
               Revisar inspección

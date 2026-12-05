@@ -1,7 +1,8 @@
-import { IonIcon, IonSpinner, IonToast, useIonViewWillEnter } from '@ionic/react';
+import { IonIcon, IonSpinner, IonToast, useIonRouter, useIonViewWillEnter } from '@ionic/react';
 import {
   alertCircleOutline,
   checkmarkCircleOutline,
+  checkmarkDoneOutline,
   cloudDownloadOutline,
   cloudOfflineOutline,
   cloudUploadOutline,
@@ -11,7 +12,6 @@ import {
 } from 'ionicons/icons';
 import type { ChangeEvent, JSX } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import PageHeading from '../components/PageHeading';
 import PageShell from '../components/PageShell';
@@ -19,6 +19,8 @@ import { formatearFecha } from '../features/inspection/date';
 import { useNetworkStatus } from '../features/network/networkContext';
 import { contarPendientes, filtrarPendientesValidas } from '../features/sync/sync.batch';
 import { SyncError } from '../features/sync/sync.receipt';
+import { simularSincronizacion } from '../features/sync/sync.simulate';
+import type { SyncSimulationResult } from '../features/sync/sync.simulate';
 import { obtenerLotesSync } from '../features/sync/sync.storage';
 import type { SyncBatchRecord, SyncImportResult } from '../features/sync/sync.types';
 import { exportarPendientes, importarAcuse } from '../features/sync/syncFile.service';
@@ -56,7 +58,20 @@ const resumirAcuse = (resultado: SyncImportResult): string => {
   return `Acuse aplicado: ${partes.join(', ')}.`;
 };
 
+const resumirSimulacion = (resultado: SyncSimulationResult): string => {
+  const partes = [
+    resultado.aceptadas === 1 ? '1 inspección sincronizada' : `${resultado.aceptadas} inspecciones sincronizadas`,
+  ];
+
+  if (resultado.excluidas > 0) {
+    partes.push(`${resultado.excluidas} fuera por validación`);
+  }
+
+  return `Sincronización simulada: ${partes.join(', ')}.`;
+};
+
 const Sincronizacion = (): JSX.Element => {
+  const router = useIonRouter();
   const { online } = useNetworkStatus();
   const [inspecciones, setInspecciones] = useState<InspeccionSST[]>([]);
   const [lotes, setLotes] = useState<SyncBatchRecord[]>([]);
@@ -64,6 +79,7 @@ const Sincronizacion = (): JSX.Element => {
   const [errorCarga, setErrorCarga] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [simulando, setSimulando] = useState(false);
   const [resultado, setResultado] = useState<SyncImportResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
@@ -132,6 +148,21 @@ const Sincronizacion = (): JSX.Element => {
     }
   };
 
+  const manejarSimulacion = async (): Promise<void> => {
+    setSimulando(true);
+
+    try {
+      const aplicado = await simularSincronizacion();
+      setResultado(aplicado);
+      setToast(resumirSimulacion(aplicado));
+      setRecarga((valor) => valor + 1);
+    } catch (error) {
+      setToast(describirError(error));
+    } finally {
+      setSimulando(false);
+    }
+  };
+
   const manejarArchivo = async (evento: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const archivo = evento.target.files?.[0];
     evento.target.value = '';
@@ -168,7 +199,7 @@ const Sincronizacion = (): JSX.Element => {
       <div className="sync">
         <PageHeading
           icon={cloudUploadOutline}
-          subtitle="Sincronización manual por archivos; no hay API central."
+          subtitle="Sincronización manual por archivos y simulación local para demostraciones."
           title="Sincronización"
         />
 
@@ -200,6 +231,28 @@ const Sincronizacion = (): JSX.Element => {
         </section>
 
         <div className="sync__actions">
+          <section className="sst-card sync__panel">
+            <h2>Simular sincronización</h2>
+            <p>
+              Modo demostración: marca las inspecciones pendientes como sincronizadas sin enviar datos a ningún
+              servidor.
+            </p>
+            <button
+              className="sst-button sst-button--primary sst-button--block"
+              disabled={cargando || validas === 0 || simulando}
+              onClick={() => void manejarSimulacion()}
+              type="button"
+            >
+              {simulando ? (
+                <IonSpinner aria-label="Simulando sincronización" name="crescent" />
+              ) : (
+                <IonIcon aria-hidden="true" icon={checkmarkDoneOutline} />
+              )}
+              {simulando ? 'Sincronizando…' : 'Simular sincronización'}
+            </button>
+            <small>Usa las mismas validaciones y el mismo acuse que la sincronización por archivos.</small>
+          </section>
+
           <section className="sst-card sync__panel">
             <h2>Exportar pendientes</h2>
             <p>Genera un JSON con las inspecciones pendientes que ya cumplen los requisitos de cierre.</p>
@@ -347,7 +400,11 @@ const Sincronizacion = (): JSX.Element => {
             <ul className="sync__list">
               {inspecciones.map((inspeccion) => (
                 <li key={inspeccion.id}>
-                  <Link className="sst-card sync__item" to={`/resumen/${inspeccion.id}`}>
+                  <button
+                    className="sst-card sync__item"
+                    onClick={() => router.push(`/resumen/${inspeccion.id}`)}
+                    type="button"
+                  >
                     <span className="sync__item-copy">
                       <strong>{inspeccion.codigoReporte}</strong>
                       <span>
@@ -361,7 +418,7 @@ const Sincronizacion = (): JSX.Element => {
                     <span className={`sst-badge ${ESTADO_CLASE[inspeccion.estado]}`}>
                       {ESTADO_TEXTO[inspeccion.estado]}
                     </span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>

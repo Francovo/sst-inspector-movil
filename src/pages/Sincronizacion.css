@@ -226,12 +226,17 @@
 
 .sync__item {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
+  border: 1px solid var(--sst-border);
   color: inherit;
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .sync__item:hover {

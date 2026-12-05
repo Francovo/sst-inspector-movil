@@ -1,7 +1,7 @@
-import { IonIcon, IonMenuToggle } from '@ionic/react';
+import { IonIcon, IonMenuToggle, useIonRouter } from '@ionic/react';
 import { barChartOutline, cameraOutline, clipboardOutline, home, settingsOutline } from 'ionicons/icons';
 import type { JSX } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import './BottomTabBar.css';
 
@@ -49,7 +49,7 @@ const TABS: readonly TabItem[] = [
  * implementation of the app's primary navigation.
  */
 const BottomTabBar = ({ menuId }: BottomTabBarProps): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const { pathname } = useLocation();
 
   return (
@@ -62,7 +62,8 @@ const BottomTabBar = ({ menuId }: BottomTabBarProps): JSX.Element => {
             aria-current={active ? 'page' : undefined}
             className={`tab-item${active ? ' tab-active' : ''}`}
             key={tab.id}
-            onClick={() => navigate(tab.to)}
+            // Cada sección es raíz: no se apilan copias de la misma página.
+            onClick={() => router.navigateRoot(tab.to)}
             type="button"
           >
             <IonIcon aria-hidden="true" icon={tab.icon} />
