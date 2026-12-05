@@ -1,4 +1,4 @@
-import { IonAlert, IonIcon, IonSpinner, IonToast, useIonViewWillEnter } from '@ionic/react';
+import { IonAlert, IonIcon, IonSpinner, IonToast, useIonRouter, useIonViewWillEnter } from '@ionic/react';
 import {
   addOutline,
   arrowForwardOutline,
@@ -9,7 +9,6 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
@@ -39,7 +38,7 @@ const ESTADOS: Record<EstadoInspeccion, { label: string; tone: string }> = {
  * so deep links and back navigation land on the same inspection.
  */
 const Inspecciones = (): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const [inspecciones, setInspecciones] = useState<InspeccionSST[]>([]);
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [cargando, setCargando] = useState(true);
@@ -113,7 +112,7 @@ const Inspecciones = (): JSX.Element => {
             <IonIcon aria-hidden="true" className="inspecciones__empty-icon" icon={listOutline} />
             <h2>No hay inspecciones guardadas</h2>
             <p>Comienza una inspección para verla aquí cuando la guardes.</p>
-            <button className="sst-button sst-button--primary" onClick={() => navigate('/listas')} type="button">
+            <button className="sst-button sst-button--primary" onClick={() => router.push('/listas')} type="button">
               <IonIcon aria-hidden="true" icon={addOutline} />
               Nueva inspección
             </button>
@@ -177,7 +176,7 @@ const Inspecciones = (): JSX.Element => {
                           {inspeccion.estado === 'borrador' && (
                             <button
                               className="inspecciones__action inspecciones__action--primary"
-                              onClick={() => navigate(`/inspeccion/${inspeccion.id}`)}
+                              onClick={() => router.push(`/inspeccion/${inspeccion.id}`)}
                               type="button"
                             >
                               <IonIcon aria-hidden="true" icon={arrowForwardOutline} />
@@ -186,7 +185,7 @@ const Inspecciones = (): JSX.Element => {
                           )}
                           <button
                             className="inspecciones__action"
-                            onClick={() => navigate(`/resumen/${inspeccion.id}`)}
+                            onClick={() => router.push(`/resumen/${inspeccion.id}`)}
                             type="button"
                           >
                             <IonIcon aria-hidden="true" icon={documentTextOutline} />

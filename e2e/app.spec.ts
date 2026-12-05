@@ -144,6 +144,23 @@ const drawSignature = async (page: Page): Promise<void> => {
   await page.mouse.up();
 };
 
+/**
+ * Ionic hides entering pages with `ion-page-invisible` (opacity: 0) until the
+ * transition finishes. Playwright's visibility check ignores opacity, so a
+ * stuck page looks "visible" to the tests while the user sees a blank screen.
+ */
+const expectVisiblePage = async (page: Page): Promise<void> => {
+  await expect
+    .poll(async () => {
+      const opacities = await page
+        .locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)')
+        .evaluateAll((pages) => pages.map((element) => getComputedStyle(element).opacity));
+
+      return opacities.length > 0 && opacities.every((opacity) => opacity === '1');
+    })
+    .toBe(true);
+};
+
 test('lands on the login screen', async ({ page }) => {
   await page.goto('/');
 
@@ -184,6 +201,7 @@ test('fills the guided inspection form question by question', async ({ page }) =
   await page.getByRole('button', { name: 'Seleccionar' }).first().click();
 
   await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+  await expectVisiblePage(page);
 
   // The checklist size is data-driven, so read the total from the progress label.
   await expect(page.getByText(/^Pregunta 1 de \d+$/)).toBeVisible();
@@ -265,6 +283,7 @@ test('signs a draft and reaches the summary', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Resumen de inspección' })).toBeVisible();
   await expect(page.getByText('Firma registrada correctamente')).toBeVisible();
+  await expectVisiblePage(page);
 });
 
 test('blocks the closure of an inspection with unanswered items', async ({ page }) => {
@@ -289,6 +308,7 @@ test('blocks the closure of an inspection with unanswered items', async ({ page 
 
   await expect(page).toHaveURL(/\/inspeccion\/insp-incomplete\?item=item-1$/);
   await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+  await expectVisiblePage(page);
   await expect(page.getByRole('heading', { name: DEMO_INCOMPLETE_DRAFT.items[0].pregunta })).toBeVisible();
 });
 
@@ -339,6 +359,7 @@ test('lists the saved inspections and follows their deep links', async ({ page }
   await pendiente.getByRole('button', { name: 'Ver resumen' }).click();
   await expect(page).toHaveURL(/\/resumen\/insp-e2e$/);
   await expect(page.getByText('# SST-2026-001')).toBeVisible();
+  await expectVisiblePage(page);
 
   await page.goto('/resumen/insp-draft');
   await expect(page.getByText('# SST-2026-002')).toBeVisible();
@@ -348,6 +369,7 @@ test('lists the saved inspections and follows their deep links', async ({ page }
   await borrador.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/inspeccion\/insp-draft$/);
   await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+  await expectVisiblePage(page);
 
   await page.goto('/inspecciones');
   await borrador.getByRole('button', { name: 'Eliminar' }).click();
@@ -358,6 +380,26 @@ test('lists the saved inspections and follows their deep links', async ({ page }
 
   await expect(borrador).toHaveCount(0);
   await expect(page.getByText('Inspección eliminada.')).toBeVisible();
+});
+
+test('opens the second and third inspection from the history without a blank page', async ({ page }) => {
+  await seedInspections(page, [DEMO_DRAFT, DEMO_INCOMPLETE_DRAFT, DEMO_SYNC_INSPECTION]);
+  await page.goto('/inspecciones');
+
+  const second = page.getByRole('article').filter({ hasText: 'SST-2026-003' });
+  await second.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/inspeccion\/insp-incomplete$/);
+  await expect(page.getByRole('heading', { name: 'Formulario de inspección' })).toBeVisible();
+  await expectVisiblePage(page);
+
+  await page.getByRole('banner').getByRole('button', { name: 'Volver' }).click();
+  await expect(page).toHaveURL(/\/inspecciones$/);
+
+  const third = page.getByRole('article').filter({ hasText: 'SST-2026-004' });
+  await third.getByRole('button', { name: 'Ver resumen' }).click();
+  await expect(page).toHaveURL(/\/resumen\/insp-sync$/);
+  await expect(page.getByRole('heading', { name: 'Resumen de inspección' })).toBeVisible();
+  await expectVisiblePage(page);
 });
 
 test('shows the checklist item counts and opens each list', async ({ page }) => {
@@ -372,12 +414,14 @@ test('shows the checklist item counts and opens each list', async ({ page }) => 
 
   await resolucion.getByRole('button', { name: 'Seleccionar' }).click();
   await expect(page.getByText('Pregunta 1 de 15', { exact: true })).toBeVisible();
+  await expectVisiblePage(page);
 
   await page.getByRole('banner').getByRole('button', { name: 'Volver' }).click();
   await expect(page.getByRole('heading', { name: 'Listas de chequeo SST' })).toBeVisible();
 
   await decreto.getByRole('button', { name: 'Seleccionar' }).click();
   await expect(page.getByText('Pregunta 1 de 12', { exact: true })).toBeVisible();
+  await expectVisiblePage(page);
 });
 
 test('exports pending inspections and imports the receipt', async ({ page }) => {

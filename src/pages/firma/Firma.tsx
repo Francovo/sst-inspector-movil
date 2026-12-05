@@ -9,7 +9,7 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
@@ -35,7 +35,6 @@ type FirmaLocationState = {
  * person's signature and moves the report to "pendiente de sincronizar".
  */
 const Firma = (): JSX.Element => {
-  const navigate = useNavigate();
   const router = useIonRouter();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
@@ -119,7 +118,7 @@ const Firma = (): JSX.Element => {
     try {
       await StorageService.guardarInspeccion(updated);
       lightImpact();
-      navigate(`/resumen/${updated.id}`);
+      router.push(`/resumen/${updated.id}`);
     } catch (error) {
       setToast(
         error instanceof StorageQuotaError

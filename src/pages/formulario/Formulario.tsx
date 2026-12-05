@@ -1,4 +1,4 @@
-import { IonButton, IonIcon, IonSpinner, IonToast } from '@ionic/react';
+import { IonButton, IonIcon, IonSpinner, IonToast, useIonRouter } from '@ionic/react';
 import {
   cameraOutline,
   chevronBackOutline,
@@ -8,7 +8,7 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import ErrorToast from '../../components/ErrorToast';
 import PageHeading from '../../components/PageHeading';
@@ -45,7 +45,7 @@ type FormLocationState = {
  * after every change so Firma and Resumen can read it from the shared storage.
  */
 const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; startItemId?: string }): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const [inspeccion, setInspeccion] = useState<InspeccionSST>(initial);
   const [index, setIndex] = useState(() => {
     const requested = startItemId ? initial.items.findIndex((item) => item.id === startItemId) : -1;
@@ -143,7 +143,7 @@ const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; st
     setInspeccion(updated);
 
     if (lastItem) {
-      navigate(`/firma/${updated.id}`);
+      router.push(`/firma/${updated.id}`);
       return;
     }
 
@@ -159,7 +159,7 @@ const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; st
   };
 
   return (
-    <PageShell header={{ backTo: '/listas' }}>
+    <>
       <div className="inspeccion">
         <PageHeading subtitle="Revisa y responde cada ítem de la lista de chequeo" title="Formulario de inspección" />
 
@@ -297,16 +297,22 @@ const FormularioEditor = ({ initial, startItemId }: { initial: InspeccionSST; st
         onDidDismiss={() => setToast(null)}
         position="top"
       />
-    </PageShell>
+    </>
   );
 };
 
 const Formulario = (): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
-  const { listaId, inspectionId, startItemId: startItemIdFromState } = (location.state ?? {}) as FormLocationState;
-  const startItemId = new URLSearchParams(location.search).get('item') ?? startItemIdFromState;
+  const {
+    listaId: listaIdFromState,
+    inspectionId,
+    startItemId: startItemIdFromState,
+  } = (location.state ?? {}) as FormLocationState;
+  const search = new URLSearchParams(location.search);
+  const listaId = search.get('lista') ?? listaIdFromState;
+  const startItemId = search.get('item') ?? startItemIdFromState;
   const targetId = id ?? inspectionId;
 
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
@@ -349,7 +355,7 @@ const Formulario = (): JSX.Element => {
           const draft = items.find((item) => item.estado === 'borrador') ?? items[0] ?? null;
 
           if (draft) setInspeccion(draft);
-          else navigate('/listas', { replace: true });
+          else router.navigateRoot('/listas');
 
           setLoading(false);
         })
@@ -361,22 +367,16 @@ const Formulario = (): JSX.Element => {
     return () => {
       active = false;
     };
-  }, [location.pathname, targetId, listaId, navigate]);
+  }, [location.pathname, targetId, listaId, router]);
 
-  if (loading) {
-    return (
-      <PageShell header={{ backTo: '/listas' }}>
+  return (
+    <PageShell header={{ backTo: '/listas' }}>
+      {loading ? (
         <div className="inspeccion inspeccion--center">
           <IonSpinner name="crescent" />
           <p>Cargando la inspección…</p>
         </div>
-      </PageShell>
-    );
-  }
-
-  if (notFound || !inspeccion) {
-    return (
-      <PageShell header={{ backTo: '/listas' }}>
+      ) : notFound || !inspeccion ? (
         <div className="inspeccion inspeccion--center">
           <h2 className="inspeccion__empty-title">No hay una inspección en curso</h2>
           <p className="inspeccion__help">Selecciona una lista de chequeo para comenzar.</p>
@@ -384,13 +384,15 @@ const Formulario = (): JSX.Element => {
             Ver listas de chequeo
           </IonButton>
         </div>
-      </PageShell>
-    );
-  }
-
-  // Reabrir la página reutilizada con un ítem concreto exige reiniciar el editor.
-  return (
-    <FormularioEditor initial={inspeccion} key={`${inspeccion.id}-${startItemId ?? ''}`} startItemId={startItemId} />
+      ) : (
+        // Reabrir la página reutilizada con un ítem concreto exige reiniciar el editor.
+        <FormularioEditor
+          initial={inspeccion}
+          key={`${inspeccion.id}-${startItemId ?? ''}`}
+          startItemId={startItemId}
+        />
+      )}
+    </PageShell>
   );
 };
 

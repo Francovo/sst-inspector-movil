@@ -18,7 +18,7 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
 import PageShell from '../../components/PageShell';
 import { formatearFecha } from '../../features/inspection/date';
@@ -44,7 +44,6 @@ const STATUS_LABELS: Record<InspeccionSST['estado'], string> = {
  * inspection editor and the synchronization screen already handle.
  */
 const Resumen = (): JSX.Element => {
-  const navigate = useNavigate();
   const router = useIonRouter();
   const { id } = useParams<{ id?: string }>();
   const [inspeccion, setInspeccion] = useState<InspeccionSST | null>(null);
@@ -355,7 +354,7 @@ const Resumen = (): JSX.Element => {
               className="sst-action sst-action--cta resumen__share-action"
               color="success"
               expand="block"
-              onClick={() => navigate(`/firma/${inspeccion.id}`)}
+              onClick={() => router.push(`/firma/${inspeccion.id}`)}
             >
               <IonIcon aria-hidden="true" icon={createOutline} slot="start" />
               Firmar inspección

@@ -1,4 +1,4 @@
-import { IonIcon, IonSpinner, IonToast, useIonViewWillEnter } from '@ionic/react';
+import { IonIcon, IonSpinner, IonToast, useIonRouter, useIonViewWillEnter } from '@ionic/react';
 import {
   alertCircleOutline,
   checkmarkCircleOutline,
@@ -11,7 +11,6 @@ import {
 } from 'ionicons/icons';
 import type { ChangeEvent, JSX } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import PageHeading from '../components/PageHeading';
 import PageShell from '../components/PageShell';
@@ -57,6 +56,7 @@ const resumirAcuse = (resultado: SyncImportResult): string => {
 };
 
 const Sincronizacion = (): JSX.Element => {
+  const router = useIonRouter();
   const { online } = useNetworkStatus();
   const [inspecciones, setInspecciones] = useState<InspeccionSST[]>([]);
   const [lotes, setLotes] = useState<SyncBatchRecord[]>([]);
@@ -347,7 +347,11 @@ const Sincronizacion = (): JSX.Element => {
             <ul className="sync__list">
               {inspecciones.map((inspeccion) => (
                 <li key={inspeccion.id}>
-                  <Link className="sst-card sync__item" to={`/resumen/${inspeccion.id}`}>
+                  <button
+                    className="sst-card sync__item"
+                    onClick={() => router.push(`/resumen/${inspeccion.id}`)}
+                    type="button"
+                  >
                     <span className="sync__item-copy">
                       <strong>{inspeccion.codigoReporte}</strong>
                       <span>
@@ -361,7 +365,7 @@ const Sincronizacion = (): JSX.Element => {
                     <span className={`sst-badge ${ESTADO_CLASE[inspeccion.estado]}`}>
                       {ESTADO_TEXTO[inspeccion.estado]}
                     </span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>

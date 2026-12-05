@@ -1,4 +1,4 @@
-import { IonIcon } from '@ionic/react';
+import { IonIcon, useIonRouter } from '@ionic/react';
 import {
   arrowBackOutline,
   checkmarkCircle,
@@ -11,7 +11,6 @@ import {
 } from 'ionicons/icons';
 import type { JSX } from 'react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import PageHeading from '../../components/PageHeading';
 import PageShell from '../../components/PageShell';
@@ -36,7 +35,7 @@ const CHECKLISTS = LISTAS_BASE.map((lista) => ({
  * list opens main's inspection editor with the chosen checklist.
  */
 const Listas = (): JSX.Element => {
-  const navigate = useNavigate();
+  const router = useIonRouter();
   const [query, setQuery] = useState('');
 
   const needle = query.trim().toLowerCase();
@@ -90,7 +89,7 @@ const Listas = (): JSX.Element => {
 
               <button
                 className="listas__select"
-                onClick={() => navigate('/inspeccion', { state: { listaId: checklist.id } })}
+                onClick={() => router.push(`/inspeccion?lista=${encodeURIComponent(checklist.id)}`)}
                 type="button"
               >
                 Seleccionar
@@ -120,7 +119,7 @@ const Listas = (): JSX.Element => {
 
         <button
           className="sst-button sst-button--outline sst-button--block"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => router.push('/dashboard')}
           type="button"
         >
           <IonIcon aria-hidden="true" icon={arrowBackOutline} />
