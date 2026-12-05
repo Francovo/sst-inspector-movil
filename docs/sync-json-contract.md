@@ -1,6 +1,7 @@
 # Contrato de sincronización por archivos (v1)
 
-Estado: vigente para la Entrega 3 (RF6). Sustituye la sincronización simulada anterior.
+Estado: vigente para la Entrega 3 (RF6). Sustituye a la sincronización simulada como flujo
+principal; la app conserva una simulación local de demostración.
 
 ## Principio
 
@@ -192,6 +193,17 @@ Acepta todas las inspecciones del lote y genera `remoteId` con el formato `SST-R
 `SST-REMOTE-002`, etc. Es un stub de demostración: no valida el cierre de las inspecciones ni
 simula rechazos. Para probar un rechazo, edita el acuse generado y cambia un `status` a `rejected`
 con su `error`.
+
+## Simulación desde la app
+
+La pantalla **Sincronización** incluye **Simular sincronización** para demostrar el flujo sin
+servidor ni archivos. La app crea un lote local con las inspecciones pendientes válidas, lo registra
+en `sst_sync_batches`, genera un acuse `accepted` en memoria y lo aplica con `procesarAcuse`. El
+resultado es el mismo que importar un acuse: las inspecciones pasan a `sincronizada` con un
+`remoteId` de ejemplo (`SST-REMOTE-001`, `SST-REMOTE-002`, …) y el lote queda con su acuse.
+
+No envía datos ni sustituye el intercambio por archivos. Las inspecciones pendientes que no cumplen
+`validarCierre()` no se sincronizan y se informan como excluidas.
 
 ## Limitaciones conocidas
 

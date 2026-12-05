@@ -330,12 +330,12 @@ test('reopens synchronization after visiting another section', async ({ page }) 
   await page.goto('/dashboard');
 
   await page.getByRole('button', { name: 'Ver sincronización' }).click();
-  await expect(page.getByRole('heading', { name: 'Sincronización' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sincronización', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Inicio' }).click();
   await page.getByRole('button', { name: 'Ver sincronización' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Sincronización' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sincronización', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /exportar pendientes/i })).toBeVisible();
 });
 
@@ -464,6 +464,16 @@ test('exports pending inspections and imports the receipt', async ({ page }) => 
   await page.locator('.sync__file').setInputFiles(receiptPath);
 
   await expect(page.getByText(/Acuse aplicado: 1 aceptadas/)).toBeVisible();
+  await expect(page.locator('.sync__list').getByText('Sincronizada')).toBeVisible();
+});
+
+test('simulates a synchronization without a server', async ({ page }) => {
+  await seedInspections(page, [DEMO_SYNC_INSPECTION]);
+  await page.goto('/sincronizacion');
+
+  await page.getByRole('button', { name: 'Simular sincronización' }).click();
+
+  await expect(page.getByText(/Sincronización simulada: 1 inspección sincronizada/)).toBeVisible();
   await expect(page.locator('.sync__list').getByText('Sincronizada')).toBeVisible();
 });
 
